@@ -34,10 +34,10 @@ from .sidejobs import REEL_SPOTS, SIDE_BY_ID, SIDE_JOBS, FilmReel, SideBeacon, r
 from .story import MISSION_BY_ID, MISSIONS
 from .traffic import Traffic
 
-DIFFICULTY = {  # enemy hp, enemy damage, enemy senses
-    "easy": (0.75, 0.6, 0.75),
-    "normal": (1.0, 1.0, 1.0),
-    "hard": (1.3, 1.4, 1.3),
+DIFFICULTY = {  # enemy hp, damage, senses, parry window in seconds, attackers at once
+    "easy": (0.75, 0.6, 0.75, 0.26, 2),
+    "normal": (1.0, 1.0, 1.0, 0.16, 3),
+    "hard": (1.3, 1.4, 1.3, 0.11, 4),
 }
 
 TUTORIALS = {
@@ -210,10 +210,11 @@ class StreetCrime:
     """Free-roam random event: a gang shaking down a street corner."""
 
     KINDS = [
-        ("Scorpion thugs are shaking down a shopkeeper", ["thug", "thug", "stick"]),
-        ("A gang is stealing water pots from a colony tap", ["thug", "stick", "thug", "thug"]),
-        ("Syndicate goons are threatening an auto driver", ["stick", "thug", "stick"]),
-        ("A Scorpion enforcer and his crew are blocking the road", ["brute", "thug", "stick"]),
+        ("Scorpion thugs are shaking down a shopkeeper", ["thug", "thug", "stick", "thug"]),
+        ("A gang is stealing water pots from a colony tap", ["thug", "stick", "thug", "thug", "stick"]),
+        ("Syndicate goons are threatening an auto driver", ["stick", "thug", "stick", "thug"]),
+        ("A Scorpion enforcer and his crew are blocking the road", ["brute", "thug", "stick", "thug"]),
+        ("A Scorpion crew has cornered a bus conductor", ["guard", "stick", "thug", "thug", "stick"]),
     ]
 
     def __init__(self, session):
@@ -260,8 +261,9 @@ class StreetCrime:
         if all(e.dead for e in self.enemies):
             s = self.s
             s.stats["crimes"] = s.stats.get("crimes", 0) + 1
-            s.prog.reward("crime")
-            s.hud.toast("+120 rupees  +80 XP", 2.0, (1, 0.9, 0.5, 1))
+            mult = len(self.enemies) / 3.0      # a bigger gang is worth more
+            cash, xp = s.prog.reward("crime", mult)
+            s.hud.toast(f"+{cash} rupees  +{xp} XP", 2.0, (1, 0.9, 0.5, 1))
             s.hud.banner("STREET CLEARED", (0.5, 1, 0.6), 2.0)
             s.audio.play("mission", 0.6)
             s.player.heal(30)
@@ -360,8 +362,10 @@ class GameSession:
         self.prog = Progression(self.progress)
         self.prog.on_level_up = self._level_up
         self.achievements = Achievements()
-        hp, dmg, sense = DIFFICULTY.get(self.settings["difficulty"], DIFFICULTY["normal"])
+        hp, dmg, sense, parry, attackers = DIFFICULTY.get(self.settings["difficulty"], DIFFICULTY["normal"])
         self.difficulty_hp, self.difficulty_dmg, self.difficulty_sense = hp, dmg, sense
+        self.parry_window = parry        # how long after raising the guard a blow still counters
+        self.attackers = attackers       # how many of a gang may swing at once
         # timers & flags
         self.time = 0.0
         self.slowmo_t = 0.0
@@ -568,7 +572,7 @@ class GameSession:
             e.become_alert(silent=True, spread=False)
 
     def request_token(self, enemy):
-        limit = 2 if self.settings["difficulty"] != "hard" else 3
+        limit = self.attackers
         self.tokens = {t for t in self.tokens if not t.dead}
         if enemy in self.tokens:
             return True

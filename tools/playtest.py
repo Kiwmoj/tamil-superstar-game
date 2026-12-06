@@ -215,10 +215,11 @@ e.take_hit(99999, s.player.pos, "launch", 4.0, s.player)
 wait(1.0)
 
 # ----------------------------------------------------------- real fight
-print("\n--- THREE-THUG STREET FIGHT (Vijay, no abilities) ---")
+print("\n--- STREET CRIME (Vijay against four, no abilities) ---")
+print(f"difficulty {s.settings['difficulty']}: {s.attackers} of them may swing at once")
 s.player.full_heal()
 hp_start = s.player.hp
-gang = spawn_fight(["thug", "stick", "thug"], radius=3.2)
+gang = spawn_fight(["thug", "stick", "thug", "stick"], radius=3.2)
 swings = [0]
 for x in gang:
     _sa = x._start_attack
@@ -251,7 +252,7 @@ fight = time.perf_counter() - t0
 release("w")
 print(f"{'cleared' if all(x.dead for x in gang) else 'NOT cleared'} in {fight:.1f}s; "
       f"health {hp_start:.0f} -> {s.player.hp:.0f} ({hp_start - s.player.hp:.0f} lost)")
-print(f"the three of them swung back {swings[0]} times; "
+print(f"the four of them swung back {swings[0]} times; "
       f"the hero was staggered {staggered[0]} times")
 print(f"while fighting: {fps_since()}")
 shot("05_fight")
@@ -269,34 +270,45 @@ if s.player.hero_id != "kamal":
     s.player.set_hero("kamal", entrance=False)
     wait(1.0)
 s.player.full_heal()
-REACTION = 0.22          # a decent human reaction to a visible telegraph
-tries, parries, blocked, took = 0, 0, 0, 0
 foe = spawn_fight(["thug"], radius=2.0)[0]
 foe.hp = foe.max_hp = 100000
-t_end = time.perf_counter() + 45
-while tries < 8 and time.perf_counter() < t_end:
-    s.camera.yaw = s.player.heading
-    s.player.face_point(foe.pos)
-    # wait for the telegraph: the thug enters its attack and flashes red
-    if not (foe.state == "attack" and foe.atk is not None and foe.state_t < foe.atk.get("windup", 0.3)):
-        tick()
-        continue
-    tries += 1
-    before_hp = s.player.hp
-    before_parries = s.stats.get("parries", 0)
-    wait(REACTION)
-    hold("mouse3")
-    wait(0.6)
-    release("mouse3")
-    if s.stats.get("parries", 0) > before_parries:
-        parries += 1
-    elif s.player.hp < before_hp - 0.01:
-        took += 1
-    else:
-        blocked += 1
-    wait(0.5)
-print(f"reaction time used: {REACTION * 1000:.0f} ms after the telegraph")
-print(f"{tries} incoming attacks: {parries} parried, {blocked} blocked, {took} got through")
+print(f"the guard counters for {s.parry_window * 1000:.0f} ms after it goes up "
+      f"(difficulty {s.settings['difficulty']})")
+
+
+def parry_run(reaction, attempts=6, budget=45):
+    """Raise the guard this long after the thug starts winding up."""
+    tries = parried = blocked = hurt = 0
+    t_end = time.perf_counter() + budget
+    while tries < attempts and time.perf_counter() < t_end:
+        s.camera.yaw = s.player.heading
+        s.player.face_point(foe.pos)
+        # the telegraph: the thug enters its attack and flashes red
+        if not (foe.state == "attack" and foe.atk is not None
+                and foe.state_t < foe.atk.get("windup", 0.3)):
+            tick()
+            continue
+        tries += 1
+        before_hp = s.player.hp
+        before = s.stats.get("parries", 0)
+        wait(reaction)
+        hold("mouse3")
+        wait(0.6)
+        release("mouse3")
+        if s.stats.get("parries", 0) > before:
+            parried += 1
+        elif s.player.hp < before_hp - 0.01:
+            hurt += 1
+        else:
+            blocked += 1
+        s.player.full_heal()
+        wait(0.5)
+    print(f"  react in {reaction * 1000:3.0f} ms -> {tries} attacks: {parried} parried, "
+          f"{blocked} blocked, {hurt} got through")
+
+
+for r in (0.15, 0.22, 0.32):
+    parry_run(r)
 shot("06_parry")
 
 # ---------------------------------------------------------------- menus

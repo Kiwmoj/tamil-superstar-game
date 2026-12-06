@@ -130,7 +130,8 @@ The default settings are tuned for integrated graphics such as Intel UHD 620. In
 
 - graphics quality (low / medium / high);
 - resolution and fullscreen;
-- difficulty;
+- difficulty, which sets enemy health, damage and senses, how long the parry counters (Easy 260 ms, Normal 160 ms,
+  Hard 110 ms) and how many of a gang may swing at you at once (2 / 3 / 4);
 - mouse sensitivity and invert Y;
 - volumes, day length and an FPS counter.
 
@@ -159,18 +160,23 @@ py -3.12 tools/perf.py
 keyboard uses, and measures the things a player would complain about. On the same laptop:
 
 ```
-run                       6.5 m/s, up to speed in 155 ms
+run                       6.5 m/s, up to speed in 152 ms
 sprint                    9.9 m/s
-180 degree turn           638 ms
-attack press -> swing      31 ms   (one frame)
+180 degree turn           627 ms
+attack press -> swing      29 ms   (one frame)
 attack press -> hit       143 ms
-attack press -> free      356 ms
+attack press -> free      354 ms
 mashing the attack key    3.8 hits per second
-three-thug street fight   7.3 s, 28 health of 140 lost, they swing back 6 times
-parry at 220 ms reaction  8 of 8
-free roam                 40 fps running the streets
-in a fight                25 fps, median frame 35 ms
+four-strong street crime  5.9 s, 28 health of 140 lost, they swing back 4 times
+parry, guard up at 150 ms 0 of 6 parried (all blocked)
+parry, guard up at 320 ms 6 of 6 parried
+free roam                 41 fps running the streets
+in a fight                27 fps, median frame 34 ms
 ```
+
+The parry rewards timing the guard to the **blow**, not to the wind-up: raise it too early and you block (and take
+a sixth of the damage) instead of countering. On Normal the counter window is 160 ms, which on this hardware is
+about five frames.
 
 Run it yourself:
 

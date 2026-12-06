@@ -85,8 +85,12 @@ class Progression:
         self.d["cash"] = max(0, self.d["cash"] + int(amount))
 
     def reward(self, kind, mult=1.0):
-        self.add_cash(CASH_REWARDS.get(kind, 0) * mult)
-        return self.add_xp(XP_REWARDS.get(kind, 0) * mult)
+        """Pay a reward out; returns the (rupees, xp) actually given."""
+        cash = int(CASH_REWARDS.get(kind, 0) * mult)
+        xp = int(XP_REWARDS.get(kind, 0) * mult)
+        self.add_cash(cash)
+        self.add_xp(xp)
+        return cash, xp
 
     # --------------------------------------------------------- skills
     def rank(self, hid, key):

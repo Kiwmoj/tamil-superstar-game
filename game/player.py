@@ -367,7 +367,7 @@ class Player(Actor):
             d = from_pos - self.pos
             facing = math.cos(math.radians(angle_diff(self.heading, heading_of(d.x, d.y)))) > 0.0
             if facing:
-                if self.state_t < 0.32 and attacker is not None and not attacker.dead:
+                if self.state_t < self.s.parry_window and attacker is not None and not attacker.dead:
                     # PARRY -> counter strike
                     self.s.audio.play("parry", 1.0)
                     self.s.fx.sparks(self.chest() + self.forward() * 0.4, 18, (0.6, 1.0, 0.7, 1), 7.0)
