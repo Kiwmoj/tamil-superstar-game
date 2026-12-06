@@ -1,5 +1,125 @@
-# Tamil Superstar Action Game
+# MOONDRU – Legends of Vel Nagar
 
-A planned 3D action-adventure game inspired by Tamil cinema, featuring Vijay, Rajinikanth and Kamal Haasan as playable characters.
+A 3D third-person action-adventure built with **Panda3D (Python)**. It is a fan-made tribute inspired by Tamil cinema, with three playable heroes styled after Vijay, Rajinikanth and Kamal Haasan.
 
-Status: planning. The full design brief is in [PROJECT_SPEC.md](PROJECT_SPEC.md).
+Everything is generated in code: the city, the characters, the textures, the music and the sound effects. The game needs no downloaded art or audio files.
+
+> Fan-made, non-commercial tribute. The story, dialogue and supporting characters are original to this game. It is not affiliated with or endorsed by any actor, studio or rights holder.
+
+## Run it
+
+```powershell
+py -3.12 -m pip install -r requirements.txt
+py -3.12 main.py
+```
+
+The first launch composes the soundtrack and sound effects, which takes about 15 seconds. They are cached in `%APPDATA%\Moondru\audio`. The city takes about 9 seconds to build on each launch.
+
+Saves and settings are stored in `%APPDATA%\Moondru`.
+
+## The story
+
+Vel Nagar is in a drought, and the taps have run dry. Neelan Varadhan's **Karuntheal** (Black Scorpion) syndicate has secretly shut the reservoir's main valve. It sells the city's own water back to it from tankers.
+
+| Chapter | Hero | Mission |
+|---|---|---|
+| 1. Pookadai Morning | Vijay | Drive the Scorpion thugs out of the flower bazaar |
+| 2. Route 21 | Rajinikanth | Cinematic entrance at the bus depot; defeat Kaatu Mani; find the shipping slip |
+| 3. Ink and Rain | Kamal Haasan | Stealth into Warehouse 7 at night in the rain; collect three clues; deduce where the water is |
+| 4. Crossed Paths | Vijay | Rescue Arun in Vaigai Colony and meet Kamal |
+| 5. Temple Storm | Rajinikanth | Defend the temple square in a storm; all three heroes unite and switching unlocks |
+| 6. Night of Three | All | Kamal infiltrates the pump house and opens the gate; Vijay storms the yard; Rajini faces Neelan; then open the valve at dawn |
+
+After the story ends, free roam continues with random street-crime events and all three heroes.
+
+## The heroes
+
+| | Vijay – *Thalapathy* | Rajinikanth – *Superstar* | Kamal Haasan – *Ulaganayagan* |
+|---|---|---|---|
+| Style | Fast and agile, long combos, double jump | Heavy hits, armour, cinematic slow motion | Tactical: stealth, takedowns, counters |
+| Q ability | **Rush Dash**: blitz through enemies | **Style Time**: the world slows down but he doesn't | **Analyze**: x-ray enemies and reveal evidence |
+| R finisher | **Whirlwind Finale** | **Thunder Stomp** | **Pressure Point Chain** |
+
+## Controls
+
+| Key | Action |
+|---|---|
+| W A S D / mouse | Move / camera |
+| Shift / Ctrl | Sprint / walk |
+| Space | Jump (Vijay can double jump) |
+| C | Crouch (Kamal is silent while crouching) |
+| Left click | Combo attack |
+| Right click | Heavy attack (Kamal: hold to block; time it to counter) |
+| F | Dodge / sway |
+| Q | Hero ability |
+| R | Finisher (when the special bar is full) |
+| E | Interact, talk, or take down an unaware enemy from behind |
+| 1 / 2 / 3 | Switch hero (once unlocked) |
+| Space / Enter / click | Advance dialogue |
+| Esc | Skip cutscene / pause menu |
+| F5 / F9 | Quick save / quick load |
+| H | Controls overlay |
+| Mouse wheel | Camera distance |
+
+## Features
+
+- **An explorable city.** Vel Nagar is a 6 × 6 block city with:
+  - a flower bazaar and a temple with a gopuram and temple tank;
+  - a football ground, a bus depot, a warehouse row, a container yard and the reservoir pump house;
+  - residential colonies and enterable interiors (the tea stall and Warehouse 7).
+- **A living world:**
+  - a day/night cycle and weather (clear, cloudy, rain, storm with lightning);
+  - wet roads and water reflections;
+  - street lamps that light up at night.
+- **People and traffic:**
+  - pedestrians who walk, talk, flee danger and cheer;
+  - traffic of cars, autos, buses and tankers that brakes, honks and can knock you down.
+- **Combat:**
+  - combos, heavy attacks, dodges, parry counters, finishers, hit-stop, camera shake and slow motion;
+  - breakable crates, pots and barrels that sometimes drop a medu vada.
+- **Enemy AI:**
+  - sight cones, hearing and suspicion meters, and alerts that spread to nearby enemies;
+  - attack tokens, so enemies don't all swing at once, and telegraphed wind-ups;
+  - a brute with armour and a three-phase boss.
+- **Stealth and investigation:** crouching, takedowns, clues, documents and a deduction question.
+- **Cutscenes:** in-engine, with a letterbox, camera moves and subtitles. Every cutscene can be skipped.
+- **Partners:** AI companions fight beside you in the late chapters. Switching heroes swaps places with a partner.
+- **Menus:**
+  - a 3D main menu with New Game, Continue, Character Selection (free roam as any hero), Story Missions (replay chapters), Settings and Exit;
+  - a pause menu, autosave after each chapter, and quick save/load.
+- **Audio:** an original procedural soundtrack in the Mayamalavagowla raga, with reed, drum and plucked-string voices.
+
+## Performance
+
+The default settings are tuned for integrated graphics such as Intel UHD 620. In **Settings** you can change:
+
+- graphics quality (low / medium / high);
+- resolution and fullscreen;
+- difficulty;
+- mouse sensitivity and invert Y;
+- volumes, day length and an FPS counter.
+
+## Project layout
+
+```
+main.py              entry point
+game/app.py          window, loading, menu <-> game
+game/menu.py         3D main menu
+game/gameplay.py     game session hub (player, enemies, missions, free roam, save/load, pause)
+game/story.py        the six chapters: scenes, dialogue, objectives
+game/missions.py     mission framework (objective steps, runner)
+game/cutscene.py     generator-based cutscene director
+game/player.py       hero controller and combat
+game/enemy.py        enemy AI
+game/city.py         procedural city
+game/environment.py  sky, sun, weather, lamps, reflections
+game/humanoid.py     procedural character rig and animation library
+game/audio.py        synthesised music and sound effects
+tools/smoke_test.py  offscreen autopilot that plays through every chapter
+```
+
+To run the automated play-through:
+
+```powershell
+py -3.12 tools/smoke_test.py shots
+```

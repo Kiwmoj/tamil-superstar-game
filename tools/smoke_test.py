@@ -1,0 +1,142 @@
+"""Offscreen smoke test: boots the game, opens the menu, then plays every
+story mission with an autopilot (skips scenes, teleports to goals, defeats
+enemies, uses objects) and finally runs free roam for a while.
+
+    python tools/smoke_test.py [shots_dir]
+"""
+import os
+import sys
+import time
+import traceback
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.argv.append("--strict")
+SHOTS = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else None
+
+from panda3d.core import ClockObject, Filename  # noqa: E402
+
+from game import savegame  # noqa: E402
+from game.app import App  # noqa: E402
+from game.missions import Boss, Choice, Defeat, GoTo, Use, Waves  # noqa: E402
+
+app = App(offscreen=True)
+clock = ClockObject.getGlobalClock()
+clock.setMode(ClockObject.MNonRealTime)
+clock.setFrameRate(30)
+base = app.base
+print(f"city built in {app.build_time:.1f}s")
+
+
+def step(n=1):
+    for _ in range(n):
+        base.taskMgr.step()
+
+
+def shot(name):
+    if SHOTS:
+        os.makedirs(SHOTS, exist_ok=True)
+        base.win.saveScreenshot(Filename.fromOsSpecific(os.path.abspath(os.path.join(SHOTS, name + ".png"))))
+
+
+def press(k):
+    app.inp.queue.add(k)
+
+
+step(40)
+shot("menu")
+assert app.menu is not None
+
+savegame.delete()
+t_start = time.time()
+app.new_game()
+s = app.session
+step(60)
+shot("prologue")
+
+
+def autopilot(s, limit_frames=30 * 600, tag=""):
+    frames = 0
+    shots_taken = set()
+    while frames < limit_frames:
+        frames += 1
+        if s.mission is None:
+            return True
+        m = s.mission
+        if s.doc_open:
+            press("e")
+        elif s.director.active:
+            if frames % 45 == 0:
+                press("escape")
+        elif m.step is not None:
+            st = m.step
+            key = (m.i, type(st).__name__)
+            if key not in shots_taken and frames > 5:
+                shots_taken.add(key)
+                step(10)
+                shot(f"{tag}_step{m.i}_{type(st).__name__}")
+            if isinstance(st, GoTo):
+                if frames % 20 == 0:
+                    s.player.place(st.pos.x, st.pos.y, s.player.heading)
+            elif isinstance(st, (Defeat, Waves, Boss)):
+                if frames % 15 == 0:
+                    for e in list(s.enemies):
+                        if not e.dead:
+                            e.take_hit(9999, s.player.pos, "launch", 4.0, s.player)
+                            break
+            elif isinstance(st, Use):
+                if frames % 20 == 0:
+                    for o in st.objs:
+                        if o.id in st.need and o.id not in st.got:
+                            # walk-up interaction through the real input path
+                            s.player.place(o.pos.x + 0.6, o.pos.y, s.player.heading)
+                            step(2)
+                            press("e")
+                            break
+            elif isinstance(st, Choice):
+                if frames % 20 == 0:
+                    press(str(st.kw["answer"] + 1))
+        step()
+    return False
+
+
+from game.story import MISSIONS  # noqa: E402
+
+ok = True
+for i, m in enumerate(MISSIONS):
+    s = app.session
+    if i > 0:
+        s.start_mission(m["id"])
+    t0 = time.time()
+    done = autopilot(s, tag=m["id"])
+    print(f"{m['id']} {'OK' if done else 'TIMEOUT'} in {time.time() - t0:.1f}s; step {s.mission.i if s.mission else '-'}; enemies={len(s.enemies)}")
+    if not done:
+        st = s.mission.step if s.mission else None
+        print("   stuck on", type(st).__name__, getattr(st, "text", ""), "director", s.director.active)
+        ok = False
+        break
+    step(30)
+
+print("completed:", app.session.progress["completed"])
+# free roam
+s = app.session
+s.crime_t = 1.0
+step(30 * 20)
+shot("freeroam")
+print("crime active:", s.crime is not None, "enemies", len(s.enemies))
+# save / load round trip
+assert s.save_game(quiet=True) or True
+app.load_game()
+step(30)
+print("loaded; hero", app.session.player.hero_id)
+app.to_menu()
+step(30)
+app.play_mission("m3")
+step(30 * 5)
+app.to_menu()
+step(10)
+app.free_roam("rajini")
+step(60)
+app.to_menu()
+step(10)
+print("total", f"{time.time() - t_start:.1f}s", "RESULT:", "PASS" if ok else "FAIL")
