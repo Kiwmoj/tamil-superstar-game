@@ -13,6 +13,11 @@ from .humanoid import ANIMS, make_stick
 
 _rnd = random.Random(99)
 
+# How many light blows a man absorbs before he folds, and how long he
+# remembers them. Below the limit he only flinches and can still swing back.
+POISE = {"thug": 4, "stick": 4, "guard": 4, "brute": 4, "boss": 6}
+POISE_MEMORY = 1.4
+
 
 class Enemy(Actor):
     def __init__(self, session, kind, x, y, h=0.0, group=None, look=None, name=None, patrol=None,
@@ -42,6 +47,7 @@ class Enemy(Actor):
         self.stuck_t = 0.0
         self.side_step = None
         self.poise = 0
+        self.poise_t = 0.0
         self.dead_t = 0.0
         self.removed = False
         self.xray = False
@@ -203,18 +209,23 @@ class Enemy(Actor):
                 self.vz = 5.0
             self._die()
             return True
+        armor = self.t.get("armor")
+        if stun in ("light", "heavy"):
+            # Poise: light blows make a man flinch, not fold. Without this a
+            # player who mashes the attack key holds every thug in a stagger
+            # loop and never gets hit back.
+            self.poise += 1
+            self.poise_t = POISE_MEMORY
+            limit = POISE.get(self.kind, 3)
+            if self.poise < limit:
+                self.push += kbv * kb * (0.2 if armor else 0.45)
+                return True
+            self.poise = 0
+            if armor:
+                stun = "heavy"
         if self.atk is not None:
             self.atk = None
             self._release_token()
-        armor = self.t.get("armor")
-        if armor and stun in ("light", "heavy"):
-            self.poise += 1
-            limit = 4 if self.kind == "brute" else 6
-            if self.poise < limit:
-                self.push += kbv * kb * 0.2
-                return True
-            self.poise = 0
-            stun = "heavy"
         if armor and self.kind == "boss" and stun == "knockdown" and attacker is not None and getattr(attacker, "state", "") != "finisher":
             stun = "heavy"
         self.push += kbv * kb
@@ -265,6 +276,10 @@ class Enemy(Actor):
     def update(self, dt):
         self.state_t += dt
         self.flash = max(0.0, self.flash - dt)
+        if self.poise:
+            self.poise_t -= dt
+            if self.poise_t <= 0:
+                self.poise = 0
         p = self.s.player
         desired = Vec3(0, 0, 0)
         st = self.state

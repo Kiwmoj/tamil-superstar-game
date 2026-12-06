@@ -153,6 +153,34 @@ Run it yourself:
 py -3.12 tools/perf.py
 ```
 
+## How it feels to play
+
+`tools/playtest.py` plays the game in a real window at real time, pressing keys through the same input path the
+keyboard uses, and measures the things a player would complain about. On the same laptop:
+
+```
+run                       6.5 m/s, up to speed in 155 ms
+sprint                    9.9 m/s
+180 degree turn           638 ms
+attack press -> swing      31 ms   (one frame)
+attack press -> hit       143 ms
+attack press -> free      356 ms
+mashing the attack key    3.8 hits per second
+three-thug street fight   7.3 s, 28 health of 140 lost, they swing back 6 times
+parry at 220 ms reaction  8 of 8
+free roam                 40 fps running the streets
+in a fight                25 fps, median frame 35 ms
+```
+
+Run it yourself:
+
+```powershell
+py -3.12 tools/playtest.py
+```
+
+What it cannot measure: the lag between a real keyboard and the engine, and whether any of it is fun. A person still
+has to play it.
+
 ## Project layout
 
 ```
@@ -176,6 +204,7 @@ game/humanoid.py     procedural character rig and animation library
 game/audio.py        synthesised music and sound effects
 tools/smoke_test.py  offscreen autopilot: every chapter, side job and system
 tools/perf.py        frame-rate measurement
+tools/playtest.py    plays it in a real window and measures how it handles
 tools/portraits.py   renders the heroes to PNG
 ```
 

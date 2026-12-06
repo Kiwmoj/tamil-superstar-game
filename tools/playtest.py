@@ -1,0 +1,326 @@
+"""Hands-on playtest in a real window, at real time.
+
+Unlike tools/smoke_test.py, which proves the systems run, this one plays the
+game the way a person does -- key down, key up, on the same Input object the
+keyboard feeds -- and measures the things a player would complain about:
+
+  * how long the game takes to become playable
+  * how fast the hero moves and how long he takes to turn round
+  * how long an attack commits you, and when in that attack the hit lands
+  * how long a three-thug street fight takes and what it costs in health
+  * whether Kamal's parry window is reachable at a human reaction time
+  * frame times while fighting, which is when they matter
+
+Run:  py -3.12 tools/playtest.py [shots_dir]
+
+What it cannot measure: the lag between a real keyboard and the engine, and
+whether any of it is fun. A person still has to play it.
+"""
+import os
+import statistics
+import sys
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+import tempfile  # noqa: E402
+
+os.environ["MOONDRU_DATA"] = tempfile.mkdtemp(prefix="moondru_play_")
+SHOTS = sys.argv[1] if len(sys.argv) > 1 else os.path.join(tempfile.gettempdir(), "moondru_playtest")
+os.makedirs(SHOTS, exist_ok=True)
+
+from panda3d.core import Filename, Vec3  # noqa: E402
+
+from game.app import App  # noqa: E402
+
+frames = []          # seconds per frame, whole run
+mark = [0]           # index into `frames` where the current measurement began
+
+
+def tick(n=1):
+    for _ in range(n):
+        t0 = time.perf_counter()
+        base.taskMgr.step()
+        frames.append(time.perf_counter() - t0)
+
+
+def wait(seconds):
+    """Let the game run for this many real seconds."""
+    t_end = time.perf_counter() + seconds
+    while time.perf_counter() < t_end:
+        tick()
+
+
+def until(cond, limit=6.0):
+    """Run until cond() is true; return seconds taken, or None on timeout."""
+    t0 = time.perf_counter()
+    while time.perf_counter() - t0 < limit:
+        tick()
+        if cond():
+            return time.perf_counter() - t0
+    return None
+
+
+def hold(*keys):
+    for k in keys:
+        inp._down(k)
+
+
+def release(*keys):
+    for k in keys:
+        inp._up(k)
+
+
+def tap(k, seconds=0.09):
+    hold(k)
+    wait(seconds)
+    release(k)
+
+
+def shot(name):
+    base.win.saveScreenshot(Filename.fromOsSpecific(os.path.join(SHOTS, name + ".png")))
+
+
+def begin():
+    mark[0] = len(frames)
+
+
+def fps_since():
+    sl = frames[mark[0]:]
+    if len(sl) < 5:
+        return "(too few frames)"
+    sl_sorted = sorted(sl)
+    p50 = sl_sorted[len(sl) // 2]
+    p95 = sl_sorted[int(len(sl) * 0.95)]
+    return f"{1 / statistics.fmean(sl):4.1f} fps avg, median frame {p50 * 1000:4.0f} ms, worst 5% {p95 * 1000:4.0f} ms"
+
+
+def spawn_fight(kinds, radius=3.0):
+    """Put enemies round the player, already alerted, and face the first one."""
+    import math
+    out = []
+    p = s.player.pos
+    for i, kind in enumerate(kinds):
+        a = i / max(1, len(kinds)) * math.tau
+        e = s.spawn_enemy(dict(kind=kind, pos=(p.x + math.cos(a) * radius, p.y + math.sin(a) * radius),
+                               h=math.degrees(a) + 90, alert=True), "playtest")
+        e.alerted = True
+        out.append(e)
+    s.player.face_point(out[0].pos)
+    s.camera.yaw = s.player.heading
+    return out
+
+
+print("=" * 72)
+t_boot = time.perf_counter()
+app = App()
+base = app.base
+print(f"city built in {app.build_time:.1f}s; window open after {time.perf_counter() - t_boot:.1f}s")
+tick(30)
+shot("01_menu")
+
+# ---------------------------------------------------------------- boot
+t0 = time.perf_counter()
+app.free_roam("vijay")
+s = app.session
+inp = s.inp
+tick(45)
+print(f"menu -> standing in the city and in control: {time.perf_counter() - t0:.1f}s")
+shot("02_free_roam")
+
+# ------------------------------------------------------------- movement
+print("\n--- MOVEMENT (Vijay) ---")
+begin()
+hero = s.player.hero
+
+
+def top_speed(seconds):
+    """Peak speed over a stretch -- the hero may run into a shopfront."""
+    best = 0.0
+    t_end = time.perf_counter() + seconds
+    while time.perf_counter() < t_end:
+        tick()
+        best = max(best, s.player.speed2d)
+    return best
+
+
+hold("w")
+t_run = until(lambda: s.player.speed2d > 0.9 * hero["run"] * 0.85, 3.0)
+run_speed = top_speed(2.0)
+hold("shift")
+sprint = top_speed(4.0)
+release("w", "shift")
+print(f"run {run_speed:.1f} m/s (design {hero['run'] * 0.85:.1f}), up to speed in "
+      f"{t_run * 1000:.0f} ms" if t_run else f"run peaked at {run_speed:.1f} m/s")
+print(f"sprint {sprint:.1f} m/s (design {hero['run'] * 1.3:.1f})")
+print(f"ended up {'against something solid' if s.player.speed2d < 0.5 else 'still moving'} "
+      f"-- the city is dense, you hit walls")
+print(f"running through the streets: {fps_since()}")
+shot("03_sprinting")
+
+h0 = s.player.heading
+s.camera.yaw = h0 + 180
+hold("w")
+t_turn = until(lambda: abs((s.player.heading - h0 + 540) % 360 - 180) > 170, 3.0)
+release("w")
+print(f"180 degree turn: {t_turn * 1000:.0f} ms" if t_turn else "180 degree turn: never completed")
+
+tap("space")
+t_air = until(lambda: s.player.grounded, 4.0)
+print(f"jump to landing: {t_air * 1000:.0f} ms" if t_air else "jump: never landed")
+
+# -------------------------------------------------------------- attacks
+print("\n--- A SINGLE PUNCH (Vijay, against a target that stands still) ---")
+e = spawn_fight(["thug"], radius=1.3)[0]
+e.hp = e.max_hp = 9999
+e.alerted = False
+e.state = "idle"
+e.update = lambda dt: None          # a punch bag, so it cannot drift out of reach
+tick(10)
+s.player.face_point(e.pos)
+hp_before = e.hp
+hold("mouse1")
+t_swing = until(lambda: s.player.state == "attack", 1.0)
+t_hit = until(lambda: e.hp < hp_before, 2.0)
+release("mouse1")
+t_free = until(lambda: s.player.state == "free", 3.0)
+print(f"press to the swing starting: {t_swing * 1000:.0f} ms" if t_swing else "the swing never started")
+print(f"press to the hit landing:    {((t_swing or 0) + (t_hit or 0)) * 1000:.0f} ms"
+      if t_hit else "the punch never connected")
+print(f"press to free to act again:  {((t_swing or 0) + (t_hit or 0) + (t_free or 0)) * 1000:.0f} ms")
+shot("04_punch")
+
+print("\n--- COMBO (mashing attack, as a player does) ---")
+e.hp = e.max_hp = 9999
+hits = [0]
+_orig = e.take_hit
+
+
+def counting(*a, **kw):
+    hits[0] += 1
+    return _orig(*a, **kw)
+
+
+e.take_hit = counting
+t0 = time.perf_counter()
+for _ in range(14):
+    tap("mouse1", 0.06)
+    wait(0.16)
+dur = time.perf_counter() - t0
+print(f"14 attack presses over {dur:.1f}s landed {hits[0]} hits "
+      f"({hits[0] / dur:.1f} hits/second); combo index reached {s.player.combo_i}")
+e.take_hit = _orig
+e.take_hit(99999, s.player.pos, "launch", 4.0, s.player)
+wait(1.0)
+
+# ----------------------------------------------------------- real fight
+print("\n--- THREE-THUG STREET FIGHT (Vijay, no abilities) ---")
+s.player.full_heal()
+hp_start = s.player.hp
+gang = spawn_fight(["thug", "stick", "thug"], radius=3.2)
+swings = [0]
+for x in gang:
+    _sa = x._start_attack
+
+    def counted(name, _sa=_sa):
+        swings[0] += 1
+        return _sa(name)
+    x._start_attack = counted
+begin()
+t0 = time.perf_counter()
+staggered = [0]
+while any(not x.dead for x in gang) and time.perf_counter() - t0 < 90:
+    alive = [x for x in gang if not x.dead]
+    tgt = min(alive, key=lambda x: x.dist2d(s.player))
+    s.camera.yaw = s.player.heading
+    if tgt.dist2d(s.player) > 2.2:
+        hold("w")
+        wait(0.12)
+        release("w")
+        s.player.face_point(tgt.pos)
+    else:
+        tap("mouse1", 0.06)
+        wait(0.14)
+    if s.player.state in ("stun", "down"):
+        staggered[0] += 1
+        wait(0.4)
+    if s.player.dead:
+        break
+fight = time.perf_counter() - t0
+release("w")
+print(f"{'cleared' if all(x.dead for x in gang) else 'NOT cleared'} in {fight:.1f}s; "
+      f"health {hp_start:.0f} -> {s.player.hp:.0f} ({hp_start - s.player.hp:.0f} lost)")
+print(f"the three of them swung back {swings[0]} times; "
+      f"the hero was staggered {staggered[0]} times")
+print(f"while fighting: {fps_since()}")
+shot("05_fight")
+
+# ----------------------------------------------------------- the parry
+print("\n--- PARRY (Kamal; press block when the thug flashes red) ---")
+for x in list(s.enemies):
+    if not x.dead:
+        x.take_hit(99999, s.player.pos, "launch", 4.0, s.player)
+wait(1.0)
+tap("3")                 # the real hero-switch key
+wait(1.5)
+if s.player.hero_id != "kamal":
+    print("key 3 did not switch to Kamal; switching directly")
+    s.player.set_hero("kamal", entrance=False)
+    wait(1.0)
+s.player.full_heal()
+REACTION = 0.22          # a decent human reaction to a visible telegraph
+tries, parries, blocked, took = 0, 0, 0, 0
+foe = spawn_fight(["thug"], radius=2.0)[0]
+foe.hp = foe.max_hp = 100000
+t_end = time.perf_counter() + 45
+while tries < 8 and time.perf_counter() < t_end:
+    s.camera.yaw = s.player.heading
+    s.player.face_point(foe.pos)
+    # wait for the telegraph: the thug enters its attack and flashes red
+    if not (foe.state == "attack" and foe.atk is not None and foe.state_t < foe.atk.get("windup", 0.3)):
+        tick()
+        continue
+    tries += 1
+    before_hp = s.player.hp
+    before_parries = s.stats.get("parries", 0)
+    wait(REACTION)
+    hold("mouse3")
+    wait(0.6)
+    release("mouse3")
+    if s.stats.get("parries", 0) > before_parries:
+        parries += 1
+    elif s.player.hp < before_hp - 0.01:
+        took += 1
+    else:
+        blocked += 1
+    wait(0.5)
+print(f"reaction time used: {REACTION * 1000:.0f} ms after the telegraph")
+print(f"{tries} incoming attacks: {parries} parried, {blocked} blocked, {took} got through")
+shot("06_parry")
+
+# ---------------------------------------------------------------- menus
+print("\n--- JOURNAL AND PAUSE ---")
+begin()
+tap("j")
+t_j = until(lambda: s.paused and s.pause_menu is not None, 3.0)
+tick(20)
+shot("07_journal")
+print(f"J to the journal on screen: {t_j * 1000:.0f} ms" if t_j else "J did not open the journal")
+tap("escape")
+wait(0.4)
+tap("escape")
+t_p = until(lambda: s.paused, 3.0)
+tick(15)
+shot("08_pause")
+print(f"Esc to pause: {t_p * 1000:.0f} ms" if t_p else "Esc did not pause")
+tap("escape")
+wait(0.5)
+
+print("\n--- WHOLE RUN ---")
+mark[0] = 0
+print(f"{len(frames)} frames, {fps_since()}")
+print(f"screenshots in {SHOTS}")
+print("=" * 72)
+app.base.destroy() if hasattr(app.base, "destroy") else None
+os._exit(0)

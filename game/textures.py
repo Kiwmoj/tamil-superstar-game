@@ -300,6 +300,22 @@ def white():
     return t
 
 
+def side_fade():
+    """Black that fades out to the right: the scrim behind the menu text, so
+    it blends into the city instead of ending on a hard vertical line."""
+    if "side_fade" in _cache:
+        return _cache["side_fade"]
+    w = 128
+    img = PNMImage(w, 4, 4)
+    for x in range(w):
+        t = x / (w - 1.0)
+        a = (1.0 - t) ** 2.2          # opaque at the left edge, gone at the right
+        for y in range(4):
+            img.setXelA(x, y, 0.0, 0.0, 0.0, a)
+    _cache["side_fade"] = t = _finish(img, "side_fade", mip=False, clamp=True)
+    return t
+
+
 def kolam():
     """Rice-flour kolam pattern drawn at house doorsteps (white on transparent)."""
     if "kolam" in _cache:

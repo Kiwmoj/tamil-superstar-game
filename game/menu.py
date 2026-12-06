@@ -5,9 +5,9 @@ import math
 
 from direct.gui.DirectGui import DGG, DirectButton, DirectFrame, DirectSlider
 from direct.gui.OnscreenText import OnscreenText
-from panda3d.core import TextNode, Vec3
+from panda3d.core import TextNode, TransparencyAttrib, Vec3
 
-from . import savegame
+from . import savegame, textures
 from .characters import HERO_ORDER, HEROES
 from .uinav import ButtonNav
 from .humanoid import Humanoid
@@ -58,7 +58,9 @@ class MainMenu:
         app.env.time_flow = False
         # --- UI
         self.root = DirectFrame(frameColor=(0, 0, 0, 0), frameSize=(-2, 2, -1, 1))
-        self.shade = DirectFrame(parent=base.a2dLeftCenter, frameColor=(0, 0, 0, 0.45), frameSize=(0, 0.95, -1, 1))
+        self.shade = DirectFrame(parent=base.a2dLeftCenter, frameColor=(1, 1, 1, 0.62), frameSize=(0, 1.2, -1, 1),
+                                 frameTexture=textures.side_fade())
+        self.shade.setTransparency(TransparencyAttrib.MAlpha)
         self.title = OnscreenText(parent=base.a2dTopLeft, text=GAME_TITLE, pos=(0.1, -0.24), scale=0.16, align=TextNode.ALeft,
                                   fg=(1, 0.78, 0.25, 1), shadow=(0, 0, 0, 0.8), font=self.bold)
         self.sub = OnscreenText(parent=base.a2dTopLeft, text=GAME_SUBTITLE, pos=(0.12, -0.32), scale=0.05, align=TextNode.ALeft,
