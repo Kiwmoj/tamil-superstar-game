@@ -172,6 +172,26 @@ class Player(Actor):
         self.s.audio.play("whoosh", 0.45, rate=1.1 if self.hero_id == "vijay" else 0.85)
         self.noise = 1.5
 
+    def start_dodge(self, mv=None):
+        """Roll or sway. Called from a standing start and from a dodge-cancel."""
+        h = self.hero
+        mv = mv if mv is not None else self._move_input()
+        self.state = "dodge"
+        self.state_t = 0.0
+        self.crouch = False
+        self.atk = None
+        if h["dodge"] == "sway":
+            self.invuln = 0.45
+            self.h.play("sway", 1.0)
+            self.dodge_dir = self.forward() * -2.5
+        else:
+            self.invuln = 0.38
+            self.h.play("dodge", 1.15)
+            d = mv if mv.length() > 0.1 else self.forward()
+            self.heading = heading_of(d.x, d.y)
+            self.dodge_dir = d * (10.5 if h["id"] == "vijay" else 8.5)
+        self.s.audio.play("whoosh", 0.6)
+
     def _update_attack(self, dt):
         atk = self.atk
         t = self.state_t
@@ -197,6 +217,16 @@ class Player(Actor):
                 self.s.hitstop(0.09 if atk["stun"] in ("knockdown", "launch") else 0.05)
                 self.s.shake(0.35 if atk["stun"] in ("knockdown", "launch") else 0.15)
             self.hit_idx += 1
+        # Dodge-cancel: once this blow's hits have all resolved, F escapes the
+        # recovery instead of waiting it out. The wind-up and the active frames
+        # are still a commitment -- you cannot throw a punch and take it back.
+        if (self.s.inp.pressed("f") and self.grounded and self.hit_idx >= len(hits)
+                and not self.locked and not self.dead):
+            self.combo_timer = 0.5          # the string survives the cancel
+            if self.atk_name in self.hero["combo"]:
+                self.combo_i = (self.hero["combo"].index(self.atk_name) + 1) % len(self.hero["combo"])
+            self.start_dodge()
+            return
         if self.s.inp.pressed("mouse1") and t > self.atk_dur * 0.3:
             self.queued = True
         if t >= self.atk_dur * (0.62 if self.hero_id != "rajini" else 0.75) and self.queued and self.atk_name in self.hero["combo"]:
@@ -494,20 +524,7 @@ class Player(Actor):
                     self.crouch = False
                     self.start_attack(h["heavy"])
             elif inp.pressed("f") and self.grounded:
-                self.state = "dodge"
-                self.state_t = 0.0
-                self.crouch = False
-                if h["dodge"] == "sway":
-                    self.invuln = 0.45
-                    self.h.play("sway", 1.0)
-                    self.dodge_dir = self.forward() * -2.5
-                else:
-                    self.invuln = 0.38
-                    self.h.play("dodge", 1.15)
-                    d = mv if mv.length() > 0.1 else self.forward()
-                    self.heading = heading_of(d.x, d.y)
-                    self.dodge_dir = d * (10.5 if h["id"] == "vijay" else 8.5)
-                self.s.audio.play("whoosh", 0.6)
+                self.start_dodge(mv)
             elif inp.pressed("q"):
                 self._ability()
             elif inp.pressed("r"):

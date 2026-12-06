@@ -65,7 +65,7 @@ Twelve golden **film reels** are hidden around the city. Walk into one to collec
 | C | Crouch (Kamal is silent while crouching) |
 | Left click | Combo attack |
 | Right click | Heavy attack (Kamal: hold to block; time it to counter) |
-| F | Dodge / sway |
+| F | Dodge / sway — also cancels the recovery of an attack that has already landed |
 | Q | Hero ability |
 | R | Finisher (when the special bar is full) |
 | E | Interact, talk, or take down an unaware enemy from behind |
@@ -107,6 +107,8 @@ Twelve golden **film reels** are hidden around the city. Walk into one to collec
   - traffic of cars, autos, buses and tankers that brakes, honks and can knock you down.
 - **Combat:**
   - combos, heavy attacks, dodges, parry counters, finishers, hit-stop, camera shake and slow motion;
+  - dodge-cancelling: once a blow has landed you can roll out of its recovery instead of standing there, and the
+    combo string survives the cancel — but the wind-up is still a commitment, so a swing cannot be taken back;
   - breakable crates, pots and barrels that sometimes drop a medu vada.
 - **Enemy AI:**
   - sight cones, hearing and suspicion meters, and alerts that spread to nearby enemies;
@@ -168,16 +170,27 @@ attack press -> swing      29 ms   (one frame)
 attack press -> hit       143 ms
 attack press -> free      354 ms
 mashing the attack key    4.0 hits per second
-four-strong street crime  8.2 s, 64 health of 140 lost, they swing back 8 times
+dodge out of a punch      391 ms if you wait the recovery out, 148 ms if you cancel it
 parry, guard up at 150 ms 0 of 6 parried (all blocked)
 parry, guard up at 320 ms 6 of 6 parried
-free roam                 41 fps running the streets
-in a fight                27 fps, median frame 34 ms
+free roam                 36-41 fps running the streets
+in a fight                25 fps, median frame 38 ms
 ```
 
-That street crime is measured with a driver that only walks forward and mashes attack — it never dodges, blocks or
-uses an ability. Mashing still wins, but it costs nearly half the hero's health and he is knocked about five times
-on the way, because the gang no longer waits politely between swings.
+A four-strong street crime, three fights each way, Vijay with no abilities:
+
+```
+                           health lost of 140      seconds to clear
+mashing attack only        median 28  (0-36)       median 6.3
+dodge-cancelling           median  0  (0-12)       median 6.3
+```
+
+One fight is noise — a 15 W laptop and a random AI see to that, which is why those are medians of three with the
+range beside them. An earlier version of this table quoted a single fight at 64 health lost; that was one unlucky
+sample, not a typical one.
+
+The two rows are the point of the dodge-cancel: it does not make the fight faster, it makes it cheaper. The driver
+in the second row swings, and when a nearby thug flashes red it cancels the recovery and rolls clear.
 
 The parry rewards timing the guard to the **blow**, not to the wind-up: raise it too early and you block (and take
 a sixth of the damage) instead of countering. On Normal the counter window is 160 ms, which on this hardware is

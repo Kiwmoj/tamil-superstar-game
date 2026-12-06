@@ -211,51 +211,151 @@ dur = time.perf_counter() - t0
 print(f"14 attack presses over {dur:.1f}s landed {hits[0]} hits "
       f"({hits[0] / dur:.1f} hits/second); combo index reached {s.player.combo_i}")
 e.take_hit = _orig
+
+print("\n--- DODGE-CANCEL (F out of the recovery, after the blow has landed) ---")
+e.hp = e.max_hp = 9999
+p = s.player
+
+
+def escape(cancel):
+    """Punch, then get out. Returns ms from the press to being untouchable."""
+    until(lambda: p.state == "free", 3.0)
+    p.invuln = 0.0
+    p.combo_i = 0
+    p.combo_timer = 0.0        # always the same opening jab, so the two compare
+    p.face_point(e.pos)
+    hp0 = e.hp
+    hold("mouse1")
+    t_press = time.perf_counter()
+    until(lambda: p.state == "attack", 1.0)
+    release("mouse1")
+    if cancel:
+        until(lambda: e.hp < hp0, 2.0)          # wait for the blow to land
+    else:
+        until(lambda: p.state == "free", 3.0)   # sit through the whole recovery
+    hold("f")
+    got = until(lambda: p.invuln > 0, 2.0)
+    release("f")
+    out = (time.perf_counter() - t_press) * 1000 if got is not None else None
+    until(lambda: p.state == "free", 3.0)
+    return out
+
+
+a = escape(False)
+b = escape(True)
+print(f"punch, then wait it out before dodging: {a:.0f} ms to untouchable" if a else "never dodged")
+print(f"punch, then cancel into the dodge:      {b:.0f} ms to untouchable" if b else "the cancel did not work")
+
+# The wind-up must NOT be cancellable, or an attack costs nothing to throw.
+# Driven frame by frame: at 30 fps a wall-clock press is far too coarse to land
+# inside an 80 ms wind-up.
+until(lambda: p.state == "free", 3.0)
+p.invuln = 0.0
+p.combo_i = 0
+p.combo_timer = 0.0
+p.face_point(e.pos)
+hp0 = e.hp
+hold("mouse1")
+until(lambda: p.state == "attack", 1.0)
+release("mouse1")
+# Hammer F every single frame from the moment the swing starts. If the hero can
+# get out without the blow ever landing, the attack cost nothing to throw.
+for _ in range(60):
+    if p.state != "attack":
+        break
+    hold("f")
+    tick()
+    release("f")
+dealt = e.hp < hp0
+until(lambda: p.state == "free", 3.0)
+print(f"F held down from the first frame of the swing: "
+      f"{'the punch still landed -- the swing is a commitment' if dealt else 'ESCAPED WITHOUT SWINGING (bad)'}")
+shot("04b_dodge_cancel")
+
 e.take_hit(99999, s.player.pos, "launch", 4.0, s.player)
 wait(1.0)
 
 # ----------------------------------------------------------- real fight
 print("\n--- STREET CRIME (Vijay against four, no abilities) ---")
 print(f"difficulty {s.settings['difficulty']}: {s.attackers} of them may swing at once")
-s.player.full_heal()
-hp_start = s.player.hp
-gang = spawn_fight(["thug", "stick", "thug", "stick"], radius=3.2)
-swings = [0]
-for x in gang:
-    _sa = x._start_attack
 
-    def counted(name, _sa=_sa):
-        swings[0] += 1
-        return _sa(name)
-    x._start_attack = counted
-begin()
-t0 = time.perf_counter()
-staggered = [0]
-while any(not x.dead for x in gang) and time.perf_counter() - t0 < 90:
-    alive = [x for x in gang if not x.dead]
-    tgt = min(alive, key=lambda x: x.dist2d(s.player))
-    s.camera.yaw = s.player.heading
-    if tgt.dist2d(s.player) > 2.2:
-        hold("w")
-        wait(0.12)
-        release("w")
-        s.player.face_point(tgt.pos)
-    else:
-        tap("mouse1", 0.06)
-        wait(0.14)
-    if s.player.state in ("stun", "down"):
-        staggered[0] += 1
-        wait(0.4)
-    if s.player.dead:
-        break
-fight = time.perf_counter() - t0
-release("w")
-print(f"{'cleared' if all(x.dead for x in gang) else 'NOT cleared'} in {fight:.1f}s; "
-      f"health {hp_start:.0f} -> {s.player.hp:.0f} ({hp_start - s.player.hp:.0f} lost)")
-print(f"the four of them swung back {swings[0]} times; "
-      f"the hero was staggered {staggered[0]} times")
-print(f"while fighting: {fps_since()}")
+
+def incoming(gang, dist=3.4):
+    """Is one of them close and winding up? This is what the red flash shows."""
+    for x in gang:
+        if x.dead or x.atk is None or x.state != "attack":
+            continue
+        if x.state_t < x.atk.get("windup", 0.3) and x.dist2d(s.player) < dist:
+            return True
+    return False
+
+
+def street_crime(dodge):
+    """Fight four men. With dodge=True, cancel out when a blow is coming."""
+    for x in list(s.enemies):
+        if not x.dead:
+            x.take_hit(99999, s.player.pos, "launch", 4.0, s.player)
+    wait(0.8)
+    s.player.full_heal()
+    hp_start = s.player.hp
+    gang = spawn_fight(["thug", "stick", "thug", "stick"], radius=3.2)
+    swings = [0]
+    for x in gang:
+        _sa = x._start_attack
+
+        def counted(name, _sa=_sa):
+            swings[0] += 1
+            return _sa(name)
+        x._start_attack = counted
+    begin()
+    t0 = time.perf_counter()
+    staggered = [0]
+    while any(not x.dead for x in gang) and time.perf_counter() - t0 < 90:
+        alive = [x for x in gang if not x.dead]
+        tgt = min(alive, key=lambda x: x.dist2d(s.player))
+        s.camera.yaw = s.player.heading
+        if tgt.dist2d(s.player) > 2.2:
+            hold("w")
+            wait(0.12)
+            release("w")
+            s.player.face_point(tgt.pos)
+        else:
+            tap("mouse1", 0.06)
+            wait(0.14)
+            # A player who knows the cancel uses it when a blow is actually
+            # coming, not after every punch.
+            if dodge and incoming(gang):
+                tap("f", 0.05)
+                wait(0.22)
+        if s.player.state in ("stun", "down"):
+            staggered[0] += 1
+            wait(0.4)
+        if s.player.dead:
+            break
+    fight = time.perf_counter() - t0
+    release("w")
+    return dict(secs=fight, lost=hp_start - s.player.hp, swings=swings[0],
+                staggers=staggered[0], cleared=all(x.dead for x in gang), fps=fps_since())
+
+
+def crime_runs(label, dodge, n=3):
+    """One fight is noise -- a 15 W laptop and a random AI see to that."""
+    runs = [street_crime(dodge) for _ in range(n)]
+    lost = sorted(r["lost"] for r in runs)
+    secs = sorted(r["secs"] for r in runs)
+    sw = sorted(r["swings"] for r in runs)
+    print(f"  {label} ({n} fights)")
+    print(f"    cleared {sum(r['cleared'] for r in runs)} of {n}")
+    print(f"    health lost of 140:  median {lost[n // 2]:.0f}   range {lost[0]:.0f}-{lost[-1]:.0f}")
+    print(f"    seconds to clear:    median {secs[n // 2]:.1f}   range {secs[0]:.1f}-{secs[-1]:.1f}")
+    print(f"    swings they landed a chance at: median {sw[n // 2]}   range {sw[0]}-{sw[-1]}")
+    print(f"    last fight: {runs[-1]['fps']}")
+
+
+crime_runs("mashing attack, never dodging", dodge=False)
 shot("05_fight")
+crime_runs("dodge-cancelling when a blow comes", dodge=True)
+shot("05b_fight_dodging")
 
 # ----------------------------------------------------------- the parry
 print("\n--- PARRY (Kamal; press block when the thug flashes red) ---")
