@@ -7,9 +7,17 @@ GAME_TITLE = "MOONDRU"
 GAME_SUBTITLE = "Legends of Vel Nagar"
 
 
-def data_dir():
+def cache_dir():
+    """Shared cache (generated audio) - always the real per-user folder."""
     base = os.environ.get("APPDATA") or os.path.expanduser("~")
     path = os.path.join(base, APP_NAME)
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def data_dir():
+    """Saves, settings and achievements. MOONDRU_DATA redirects it (used by tests)."""
+    path = os.environ.get("MOONDRU_DATA") or cache_dir()
     os.makedirs(path, exist_ok=True)
     return path
 

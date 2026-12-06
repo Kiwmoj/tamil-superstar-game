@@ -35,6 +35,10 @@ class HUD:
         self.hp_text = OnscreenText(parent=self.panel, text="", pos=(0.88, 0.183), scale=0.028, align=TextNode.ARight, font=font, fg=(1, 1, 1, 1))
         self.sp_back, self.sp_fill = _bar(self.panel, 0.04, 0.13, 0.86, 0.022, (1.0, 0.75, 0.15, 1))
         self.sp_text = OnscreenText(parent=self.panel, text="", pos=(0.04, 0.085), scale=0.03, align=TextNode.ALeft, font=font, fg=(1, 0.9, 0.5, 1))
+        self.lvl_text = OnscreenText(parent=self.panel, text="", pos=(0.9, 0.29), scale=0.032, align=TextNode.ARight, font=font,
+                                     fg=(1, 0.9, 0.6, 1), shadow=(0, 0, 0, 0.8))
+        self.item_text = OnscreenText(parent=base.a2dBottomLeft, text="", pos=(1.05, 0.3), scale=0.03, align=TextNode.ALeft,
+                                      font=font, fg=(1, 1, 1, 0.85), shadow=(0, 0, 0, 1))
         self.ab_text = OnscreenText(parent=self.panel, text="", pos=(0.04, 0.04), scale=0.03, align=TextNode.ALeft, font=font, fg=(0.8, 0.9, 1, 1))
         # hero switcher
         self.switch_frame = DirectFrame(parent=base.a2dBottomLeft, frameColor=(0, 0, 0, 0), pos=(0.04, 0, 0.43))
@@ -143,6 +147,7 @@ class HUD:
             "C  Crouch (stealth - Kamal is far harder to spot)",
             "1 / 2 / 3  Switch hero (free roam & finale)",
             "Esc  Pause / Save / Load / Settings        F5  Quick save    F9  Quick load",
+            "J / Tab  Hero Journal (skills, items, jobs)     4 / 5 / 6  Use Vada / Coffee / First-aid kit",
             "Enter / Space  Advance dialogue        Esc  Skip cutscene        H  Toggle this help",
         ]
         for i, l in enumerate(lines):
@@ -303,6 +308,9 @@ class HUD:
         else:
             self.sp_text.setText(f"Special {int(p.meter)}%")
             self.sp_text.setFg((1, 0.9, 0.5, 1))
+        pr = s.prog
+        self.lvl_text.setText(f"Lv {pr.level}   Rs {pr.cash}" + ("   +SKILL PT [J]" if pr.points else ""))
+        self.item_text.setText(f"[4] Vada x{pr.count('vada')}   [5] Coffee x{pr.count('coffee')}   [6] Kit x{pr.count('kit')}")
         cd = p.cool[p.hero_id]
         self.ab_text.setText(f"[Q] {hd['ability']['name']}" + (f"  ({cd:.0f}s)" if cd > 0 else "  READY"))
         # hero switcher
@@ -310,7 +318,7 @@ class HUD:
             self.switch_frame.show()
             for hid, (t, b, f) in self.switch_items.items():
                 hp = p.hp_by[hid] if hid != p.hero_id else p.hp
-                f.setSx(max(0.001, hp / HEROES[hid]["hp"]))
+                f.setSx(max(0.001, hp / p.max_hp_of(hid)))
                 t.setScale(0.036 if hid == p.hero_id else 0.028)
         else:
             self.switch_frame.hide()

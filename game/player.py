@@ -32,7 +32,7 @@ class Player(Actor):
                 hm.root.reparentTo(session.base.render)
                 hm.root.hide()
                 self.rigs[hid] = hm
-        self.hp_by = {hid: HEROES[hid]["hp"] for hid in HERO_ORDER}
+        self.hp_by = {hid: self.max_hp_of(hid) for hid in HERO_ORDER}
         self.cool = {hid: 0.0 for hid in HERO_ORDER}
         self.meter = 0.0
         self.hero_id = None
@@ -59,6 +59,30 @@ class Player(Actor):
     def hero(self):
         return HEROES[self.hero_id]
 
+    # --------------------------------------------------------- progression
+    def max_hp_of(self, hid):
+        return self.s.prog.max_hp(hid, HEROES[hid]["hp"])
+
+    def add_meter(self, amount):
+        self.meter = min(100.0, self.meter + amount * self.s.prog.meter_mult(self.hero_id))
+
+    def dmg_mult(self):
+        return self.s.prog.damage_mult(self.hero_id)
+
+    def max_air_jumps(self):
+        return self.s.prog.air_jumps(self.hero_id, self.hero.get("air_jumps", 0))
+
+    def refresh_stats(self):
+        """Re-apply skill upgrades (called after buying one)."""
+        for hid in HERO_ORDER:
+            new_max = self.max_hp_of(hid)
+            if hid == self.hero_id:
+                self.hp = min(new_max, self.hp + max(0.0, new_max - self.max_hp))
+                self.max_hp = new_max
+                self.hp_by[hid] = self.hp
+            else:
+                self.hp_by[hid] = min(new_max, self.hp_by[hid] + 0.15 * HEROES[hid]["hp"])
+
     def set_hero(self, hero_id, entrance=True):
         if self.hero_id is not None:
             self.hp_by[self.hero_id] = self.hp
@@ -67,7 +91,7 @@ class Player(Actor):
         self.h = self.rigs[hero_id]
         self.np = self.h.root
         self.np.show()
-        self.max_hp = self.hero["hp"]
+        self.max_hp = self.max_hp_of(hero_id)
         self.hp = max(1.0, self.hp_by[hero_id])
         self.apply()
         self.state = "free"
@@ -89,7 +113,7 @@ class Player(Actor):
 
     def full_heal(self):
         for hid in HERO_ORDER:
-            self.hp_by[hid] = HEROES[hid]["hp"]
+            self.hp_by[hid] = self.max_hp_of(hid)
         self.hp = self.max_hp
         self.dead = False
 
@@ -161,11 +185,12 @@ class Player(Actor):
         hits = atk["hits"]
         while self.hit_idx < len(hits) and t >= hits[self.hit_idx] / atk["speed"]:
             mult = 1.25 if (self.hero_id == "rajini" and self.s.style_time > 0) else 1.0
-            n = resolve_melee(self.s, self, atk, self.hit_set if atk["arc"] < 360 else set(), self.s.enemies, mult)
+            n = resolve_melee(self.s, self, atk, self.hit_set if atk["arc"] < 360 else set(), self.s.enemies,
+                                 mult * self.dmg_mult())
             if atk["arc"] >= 360:
                 pass
             if n:
-                self.meter = min(100.0, self.meter + atk.get("meter", 5) * n)
+                self.add_meter(atk.get("meter", 5) * n)
                 self.s.hitstop(0.09 if atk["stun"] in ("knockdown", "launch") else 0.05)
                 self.s.shake(0.35 if atk["stun"] in ("knockdown", "launch") else 0.15)
             self.hit_idx += 1
@@ -187,7 +212,7 @@ class Player(Actor):
         if self.cool[hid] > 0:
             self.s.hud.toast(f"{self.hero['ability']['name']} recharging ({self.cool[hid]:.0f}s)", 1.0)
             return
-        self.cool[hid] = self.hero["ability"]["cooldown"]
+        self.cool[hid] = self.hero["ability"]["cooldown"] * self.s.prog.cooldown_mult(hid)
         if hid == "vijay":
             d = self._move_input()
             tgt = self.pick_target(d, 9.0)
@@ -203,10 +228,10 @@ class Player(Actor):
             self.s.audio.play("dash", 0.9)
             self.noise = 1.5
         elif hid == "rajini":
-            self.s.start_style_time(7.0)
+            self.s.start_style_time(11.0 if self.s.prog.rank(hid, "presence") else 7.0)
             self.h.play("glasses", 2.2)
         elif hid == "kamal":
-            self.s.start_analyze(8.0)
+            self.s.start_analyze(12.0 if self.s.prog.rank(hid, "ghost") else 8.0)
             self.h.play("think", 1.6)
 
     def _finisher(self):
@@ -256,7 +281,8 @@ class Player(Actor):
                 if t >= ht:
                     f["hits"].remove(ht)
                     last = not f["hits"]
-                    n = resolve_melee(self.s, self, WHIRL_LAST if last else WHIRL_ATK, set(), self.s.enemies)
+                    n = resolve_melee(self.s, self, WHIRL_LAST if last else WHIRL_ATK, set(), self.s.enemies,
+                                     self.dmg_mult())
                     self.s.fx.ring(self.pos, 6.0, (0.4, 0.7, 1.0, 1), 0.45)
                     self.s.shake(0.5 if last else 0.25)
                     self.s.audio.play("whoosh_big", 0.8)
@@ -277,7 +303,7 @@ class Player(Actor):
                         continue
                     d = self.dist2d(e)
                     if d < 11.0:
-                        e.take_hit(18 + 40 * (1 - d / 11.0), self.pos, "launch", 8.0 + 6 * (1 - d / 11.0), self)
+                        e.take_hit((18 + 40 * (1 - d / 11.0)) * self.dmg_mult(), self.pos, "launch", 8.0 + 6 * (1 - d / 11.0), self)
                 for b in self.s.breakables:
                     if not b.broken and self.dist2d(b) < 9:
                         b.smash(self.s)
@@ -300,7 +326,7 @@ class Player(Actor):
                     self.pos = Vec3(e.pos.x + d.x * 1.1, e.pos.y + d.y * 1.1, e.pos.z)
                     self.face_point(e.pos)
                     self.h.play("palm_strike" if idx % 2 == 0 else "elbow", 1.4)
-                    e.take_hit(PRESSURE_ATK["dmg"], self.pos, "knockdown", 3.0, self)
+                    e.take_hit(PRESSURE_ATK["dmg"] * self.dmg_mult(), self.pos, "knockdown", 3.0, self)
                     self.s.fx.impact(e.chest(), True, (0.5, 1.0, 0.6, 1))
                     self.s.fx.aura(e.pos, (0.5, 1.0, 0.6, 1), 8, 0.5)
                     self.s.audio.play("smash", 0.9)
@@ -344,7 +370,7 @@ class Player(Actor):
                     self.s.fx.sparks(self.chest() + self.forward() * 0.4, 18, (0.6, 1.0, 0.7, 1), 7.0)
                     attacker.take_hit(0, self.pos, "heavy", 2.0, self)
                     self.s.slowmo(0.25, 0.5)
-                    self.meter = min(100.0, self.meter + 12)
+                    self.add_meter(12)
                     self.s.hud.toast("PARRY!", 0.7, (0.6, 1.0, 0.7, 1))
                     self.start_attack("k_counter", attacker)
                     self.s.stats["parries"] = self.s.stats.get("parries", 0) + 1
@@ -362,7 +388,7 @@ class Player(Actor):
         armored = self.hero.get("armor") and self.state in ("attack", "finisher", "entrance") and stun in ("light", "heavy")
         self.hp -= dmg * (0.6 if armored else 1.0)
         self.last_damage = 0.0
-        self.meter = min(100.0, self.meter + 3)
+        self.add_meter(3)
         self.s.on_player_hurt(dmg)
         kbv = self.pos - from_pos
         kbv.z = 0
@@ -402,7 +428,7 @@ class Player(Actor):
         self.s.audio.play("land", min(1.0, speed / 10.0))
         if speed > 8:
             self.s.fx.dust(self.pos, 5)
-        self.air_jumps = self.hero.get("air_jumps", 0)
+        self.air_jumps = self.max_air_jumps()
 
     # ------------------------------------------------------------- update
     def update(self, dt):
@@ -445,7 +471,7 @@ class Player(Actor):
                     self.vz = h["jump"]
                     self.grounded = False
                     self.crouch = False
-                    self.air_jumps = h.get("air_jumps", 0)
+                    self.air_jumps = self.max_air_jumps()
                     self.s.audio.play("jump", 0.6)
                 elif self.air_jumps > 0:
                     self.air_jumps -= 1
@@ -505,9 +531,9 @@ class Player(Actor):
             desired = None
             v = self.forward() * 26.0
             self.vel = Vec3(v.x, v.y, 0)
-            n = resolve_melee(self.s, self, DASH_ATK, self.hit_set, self.s.enemies)
+            n = resolve_melee(self.s, self, DASH_ATK, self.hit_set, self.s.enemies, self.dmg_mult())
             if n:
-                self.meter = min(100.0, self.meter + 5 * n)
+                self.add_meter(5 * n)
                 self.s.shake(0.2)
             self.s.fx.trail(self.chest(), (0.4, 0.7, 1.0, 0.9), 0.6)
             if self.state_t > 0.34:
@@ -523,7 +549,8 @@ class Player(Actor):
             if e is not None and self.state_t >= 1.0 and not e.dead:
                 e.knockout(self)
                 self.s.stats["takedowns"] = self.s.stats.get("takedowns", 0) + 1
-                self.meter = min(100.0, self.meter + 15)
+                self.add_meter(40 if self.s.prog.rank(self.hero_id, "ghost") else 15)
+                self.s.prog.reward("takedown")
             if self.state_t >= 1.3:
                 self.state = "free"
                 self.takedown_target = None

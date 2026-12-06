@@ -13,7 +13,7 @@ import wave
 
 from panda3d.core import Filename
 
-from .settings import data_dir
+from .settings import cache_dir
 
 SR = 22050
 AUDIO_VERSION = 3
@@ -426,7 +426,7 @@ class AudioManager:
     def __init__(self, base, settings):
         self.base = base
         self.settings = settings
-        self.dir = os.path.join(data_dir(), "audio")
+        self.dir = os.path.join(cache_dir(), "audio")
         os.makedirs(self.dir, exist_ok=True)
         self.sfx = {}
         self.music = {}

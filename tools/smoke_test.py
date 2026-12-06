@@ -12,6 +12,9 @@ import traceback
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.argv.append("--strict")
+# keep the player's real saves, settings and achievements untouched
+import tempfile  # noqa: E402
+os.environ["MOONDRU_DATA"] = tempfile.mkdtemp(prefix="moondru_test_")
 SHOTS = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else None
 
 from panda3d.core import ClockObject, Filename  # noqa: E402
@@ -129,6 +132,40 @@ assert s.save_game(quiet=True) or True
 app.load_game()
 step(30)
 print("loaded; hero", app.session.player.hero_id)
+# progression, journal, shop, items, achievements
+s = app.session
+pr = s.prog
+print(f"level {pr.level} points {pr.points} cash {pr.cash} xp {pr.xp_progress()}")
+assert pr.level > 1, "missions should have levelled the player up"
+press("j")
+step(3)
+jr = s.pause_menu
+assert s.paused and jr is not None and type(jr).__name__ == "Journal"
+for page in ("Skills", "Inventory", "Side Jobs", "Achievements", "Stats"):
+    jr.show(page)
+    step(2)
+    shot("journal_" + page.replace(" ", "_").lower())
+jr.show("Skills")
+hp_before = s.player.max_hp
+jr._upgrade("vitality")
+assert s.player.max_hp > hp_before, "vitality upgrade should raise max health"
+press("escape")
+step(3)
+assert not s.paused
+o = s.spot("teashop_out")
+s.player.place(o.x, o.y, 0)
+step(5)
+assert s.near_shop()
+cash0, vada0 = pr.cash, pr.count("vada")
+s.open_journal("Inventory")
+s.pause_menu._buy("vada")
+assert pr.count("vada") == vada0 + 1 and pr.cash == cash0 - 30
+s.set_paused(False)
+s.player.hp = 10
+press("4")
+step(3)
+assert s.player.hp > 10 and pr.count("vada") == vada0
+print("progression OK; achievements:", sorted(s.achievements.unlocked))
 app.to_menu()
 step(30)
 app.play_mission("m3")

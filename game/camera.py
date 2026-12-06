@@ -9,7 +9,8 @@ from .actors import fwd_of
 
 class Input:
     KEYS = ["w", "a", "s", "d", "space", "shift", "control", "e", "q", "r", "f", "c", "1", "2", "3", "escape",
-            "f5", "f9", "h", "tab", "enter", "mouse1", "mouse3", "arrow_up", "arrow_down", "arrow_left", "arrow_right", "m"]
+            "f5", "f9", "h", "tab", "enter", "mouse1", "mouse3", "arrow_up", "arrow_down", "arrow_left", "arrow_right", "m",
+            "4", "5", "6", "j"]
 
     def __init__(self, base):
         self.base = base

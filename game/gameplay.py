@@ -13,6 +13,7 @@ from panda3d.core import TextNode, TransparencyAttrib, Vec3
 
 from . import models as M
 from . import savegame
+from .achievements import Achievements
 from .actors import Actor, heading_of, resolve_melee
 from .camera import ThirdPersonCamera
 from .characters import ATTACKS, HERO_ORDER, HEROES, STORY_LOOKS, thug_look
@@ -25,7 +26,9 @@ from .hud import HUD
 from .interactables import Bell, Breakable, CeilingFan, CoconutCart, Door, Football, Pickup, TeaCounter
 from .missions import MissionRunner, Trigger
 from .npc import Crowd
+from .journal import Journal
 from .player import Player
+from .progression import ITEMS, ITEM_ORDER, Progression
 from .story import MISSION_BY_ID, MISSIONS
 from .traffic import Traffic
 
@@ -255,6 +258,8 @@ class StreetCrime:
         if all(e.dead for e in self.enemies):
             s = self.s
             s.stats["crimes"] = s.stats.get("crimes", 0) + 1
+            s.prog.reward("crime")
+            s.hud.toast("+120 rupees  +80 XP", 2.0, (1, 0.9, 0.5, 1))
             s.hud.banner("STREET CLEARED", (0.5, 1, 0.6), 2.0)
             s.audio.play("mission", 0.6)
             s.player.heal(30)
@@ -283,6 +288,7 @@ class PauseMenu:
         items.append(("Save game", self.save))
         if savegame.has_save():
             items.append(("Load last save", self.load))
+        items.append(("Hero Journal", self.journal))
         items.append(("Controls", self.controls))
         items.append(("Quit to main menu", self.quit))
         self.buttons = []
@@ -314,6 +320,10 @@ class PauseMenu:
         self.s.set_paused(False)
         self.s.app.load_game()
 
+    def journal(self):
+        self.s.set_paused(False)
+        self.s.open_journal()
+
     def controls(self):
         self.s.set_paused(False)
         self.s.hud.toggle_help()
@@ -344,6 +354,9 @@ class GameSession:
         self.progress = progress or savegame.new_progress()
         self.progress.setdefault("tutorials", [])
         self.stats = self.progress.setdefault("stats", {})
+        self.prog = Progression(self.progress)
+        self.prog.on_level_up = self._level_up
+        self.achievements = Achievements()
         hp, dmg, sense = DIFFICULTY.get(self.settings["difficulty"], DIFFICULTY["normal"])
         self.difficulty_hp, self.difficulty_dmg, self.difficulty_sense = hp, dmg, sense
         # timers & flags
@@ -566,6 +579,7 @@ class GameSession:
 
     def on_enemy_defeated(self, enemy):
         self.stats["defeated"] = self.stats.get("defeated", 0) + 1
+        self.prog.reward("enemy", enemy.t.get("reward", 1))
         if self.mission is not None:
             self.mission.notify("defeat", enemy)
         if self.rnd.random() < 0.18:
@@ -649,6 +663,7 @@ class GameSession:
         self.doc_open = True
         self.audio.play("clue", 0.8)
         self.stats["clues"] = self.stats.get("clues", 0) + 1
+        self.prog.reward("clue")
 
     def _update_focus(self):
         p = self.player
@@ -790,6 +805,9 @@ class GameSession:
         first = mid not in done
         if first:
             done.append(mid)
+            self.prog.reward("mission")
+            self.base.taskMgr.doMethodLater(3.6, lambda t: self.hud.toast("Chapter reward: +400 rupees  +250 XP", 2.5,
+                                                                           (1, 0.9, 0.5, 1)), "chapter_reward")
         self.stats["missions"] = len(done)
         mins = int(runner.time // 60)
         secs = int(runner.time % 60)
@@ -946,6 +964,73 @@ class GameSession:
             self.hud.toast("Autosaved.", 1.4, (0.6, 1, 0.6, 1))
         return True
 
+    # ======================================================== progression
+    def _level_up(self, level):
+        self.hud.banner(f"LEVEL {level}", (1, 0.85, 0.3), 2.5)
+        self.hud.toast("Skill point earned - press J to open the Hero Journal", 3.0, (1, 0.9, 0.5, 1))
+        self.audio.play("mission", 0.7)
+        self.player.full_heal()
+
+    def _announce_achievement(self, title, desc):
+        self.hud.toast(f"ACHIEVEMENT UNLOCKED: {title}  -  {desc}", 3.5, (1, 0.85, 0.3, 1))
+        self.audio.play("clue", 0.7)
+
+    def check_achievements(self):
+        for title, desc in self.achievements.check(self):
+            self._announce_achievement(title, desc)
+
+    def use_item(self, item):
+        p = self.player
+        if p.dead or p.locked:
+            return False
+        if item in ("vada", "kit") and p.hp >= p.max_hp - 0.5:
+            self.hud.toast("Health is already full.", 1.2)
+            return False
+        if item == "coffee" and p.meter >= 100:
+            self.hud.toast("Special meter is already full.", 1.2)
+            return False
+        if not self.prog.take_item(item):
+            self.hud.toast(f"No {ITEMS[item]['name']} left - buy more at the tea stall (J).", 1.6)
+            return False
+        if item == "vada":
+            p.heal(40)
+        elif item == "kit":
+            p.heal(p.max_hp)
+        elif item == "coffee":
+            p.meter = min(100.0, p.meter + 50)
+        self.audio.play("heal", 0.6)
+        self.fx.heal(p.pos)
+        self.hud.toast(f"{ITEMS[item]['name']}: {ITEMS[item]['desc'].lower()}", 1.4, (0.6, 1, 0.6, 1))
+        self.stats["items_used"] = self.stats.get("items_used", 0) + 1
+        return True
+
+    def near_shop(self):
+        try:
+            return self.player.dist2d(self.spot("teashop_out")) < 14.0 and not self.combat_near
+        except KeyError:
+            return False
+
+    def open_journal(self, page="Skills"):
+        if self.paused:
+            return
+        self.paused = True
+        self.pause_menu = Journal(self, page)
+        self.camera.capture_mouse(False)
+        self.audio.play("ui_click", 0.5)
+
+    # side jobs & collectibles (filled in by sidejobs.py)
+    def side_jobs_status(self):
+        return []
+
+    def total_reels(self):
+        return 0
+
+    def all_side_done(self):
+        return False
+
+    def all_reels_found(self):
+        return False
+
     # ============================================================== pause
     def set_paused(self, on):
         if on == self.paused:
@@ -967,7 +1052,7 @@ class GameSession:
         real_dt = min(real_dt, 0.1)
         inp = self.inp
         if self.paused:
-            if inp.pressed("escape"):
+            if inp.pressed("escape") or (isinstance(self.pause_menu, Journal) and (inp.pressed("j") or inp.pressed("tab"))):
                 inp.consume("escape")
                 self.set_paused(False)
             return
@@ -984,6 +1069,9 @@ class GameSession:
         if inp.pressed("escape") and not self.director.active and not self.choice_active:
             inp.consume("escape")
             self.set_paused(True)
+            return
+        if (inp.pressed("j") or inp.pressed("tab")) and not self.director.active and not self.choice_active:
+            self.open_journal()
             return
         # time scale
         scale = 1.0
@@ -1025,6 +1113,9 @@ class GameSession:
                 return
             if inp.pressed("h"):
                 self.hud.toggle_help()
+            for item in ITEM_ORDER:
+                if inp.pressed(ITEMS[item]["key"]):
+                    self.use_item(item)
 
         # actors
         self.player.update(dt)
@@ -1075,6 +1166,9 @@ class GameSession:
                     self.crime = c if c.ok else None
                     self.crime_t = self.rnd.uniform(60, 110)
         self._update_down(real_dt)
+        if not self.director.active:
+            for title, desc in self.achievements.update(self, real_dt):
+                self._announce_achievement(title, desc)
         self._update_audio()
         interior = self.city.interior_at(self.player.pos.x, self.player.pos.y)
         self.env.update(dt, self.player.pos, interior)
