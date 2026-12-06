@@ -444,6 +444,14 @@ class Enemy(Actor):
         self.h.play(atk["anim"], atk["speed"])
         if name == "e_charge":
             self.s.audio.play("whoosh_big", 0.6, pos=self.pos)
+        else:
+            # The telegraph, for the ears: the red flash only helps if the man
+            # is on screen. Pitched down for the heavy blows that hurt most,
+            # and detuned a little so four of them are a crowd, not a chorus.
+            heavy = atk["dmg"] >= 14
+            self.s.audio.play("windup", 0.55 if heavy else 0.4,
+                              rate=_rnd.uniform(0.94, 1.06) * (0.75 if heavy else 1.0),
+                              pos=self.pos, max_dist=20.0)
 
     def _update_attack(self, dt):
         atk = self.atk

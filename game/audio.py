@@ -224,6 +224,13 @@ def sfx_defs():
         "glasses": lambda: echo(add(gain(tone(2200, 0.15, decay=20), 0.4), silence(0.05) + gain(tone(3300, 0.25, decay=14), 0.3)), 0.1, 0.4, 3),
         "analyze": lambda: echo(add(tone(400, 0.6, "sine", sweep_to=1200, decay=3), gain(tone(800, 0.6, sweep_to=2400, decay=3), 0.3)), 0.11, 0.35, 3),
         "coin": lambda: add(tone(1800, 0.12, decay=25), silence(0.06) + tone(2400, 0.3, decay=14)),
+        # The wind-up cue: an indrawn hiss over a rising pair of tones, so a
+        # blow from off-camera can be heard as well as seen. It has to rise
+        # (the swing's own "whoosh" falls away) and it has to finish inside a
+        # 0.32s wind-up, well before the hit it is warning about.
+        "windup": lambda: add(gain(highpass(noise(0.2, 25, decay=9, attack=0.04), 0.45), 0.42),
+                              gain(tone(300, 0.21, "tri", sweep_to=780, decay=7, attack=0.02), 0.4),
+                              gain(tone(600, 0.17, sweep_to=1560, decay=12, attack=0.02), 0.18)),
     }
 
 

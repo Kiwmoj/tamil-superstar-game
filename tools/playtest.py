@@ -357,6 +357,60 @@ shot("05_fight")
 crime_runs("dodge-cancelling when a blow comes", dodge=True)
 shot("05b_fight_dodging")
 
+# ------------------------------------------------------- the audible tell
+print("\n--- THE WIND-UP CUE (can you hear a blow coming?) ---")
+for x in list(s.enemies):
+    if not x.dead:
+        x.take_hit(99999, s.player.pos, "launch", 4.0, s.player)
+wait(0.8)
+cues = []            # (time, how far away the camera was)
+_play = s.audio.play
+
+
+def logging_play(name, *a, **kw):
+    if name == "windup":
+        cam = base.camera.getPos(base.render)
+        pos = kw.get("pos")
+        cues.append((time.perf_counter(), (cam - pos).length() if pos is not None else -1))
+    return _play(name, *a, **kw)
+
+
+s.audio.play = logging_play
+s.player.full_heal()
+foe2 = spawn_fight(["thug"], radius=2.0)[0]
+swung = []
+_sa2 = foe2._start_attack
+
+
+def counted2(name, _sa2=_sa2):
+    swung.append(time.perf_counter())
+    return _sa2(name)
+
+
+foe2._start_attack = counted2
+leads = []
+hp_was = [s.player.hp]
+t0 = time.perf_counter()
+while time.perf_counter() - t0 < 14 and len(swung) < 6:
+    s.camera.yaw = s.player.heading
+    s.player.face_point(foe2.pos)
+    s.player.full_heal() if s.player.hp < 40 else None
+    if s.player.hp < hp_was[0] - 0.01 and cues:
+        leads.append((time.perf_counter() - cues[-1][0]) * 1000)
+    hp_was[0] = s.player.hp
+    tick()
+s.audio.play = _play
+print(f"{len(swung)} swings produced {len(cues)} cues")
+if leads:
+    leads.sort()
+    print(f"the cue lands {leads[len(leads) // 2]:.0f} ms before the blow it warns about "
+          f"(range {leads[0]:.0f}-{leads[-1]:.0f} ms over {len(leads)} blows)")
+else:
+    print("no blow connected, so the lead time could not be measured")
+print(f"the cue is 210 ms long and audible within {20.0:.0f} m; it carries distance, not direction")
+foe2.take_hit(99999, s.player.pos, "launch", 4.0, s.player)
+wait(0.8)
+
 # ----------------------------------------------------------- the parry
 print("\n--- PARRY (Kamal; press block when the thug flashes red) ---")
 for x in list(s.enemies):

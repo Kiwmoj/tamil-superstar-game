@@ -112,7 +112,8 @@ Twelve golden **film reels** are hidden around the city. Walk into one to collec
   - breakable crates, pots and barrels that sometimes drop a medu vada.
 - **Enemy AI:**
   - sight cones, hearing and suspicion meters, and alerts that spread to nearby enemies;
-  - attack tokens, so enemies don't all swing at once, and telegraphed wind-ups;
+  - attack tokens, so enemies don't all swing at once, and wind-ups telegraphed both ways: the man flashes red, and
+    a rising cue sounds about 470 ms before the blow, so you can hear one coming from off-camera;
   - a brute with armour and a three-phase boss.
 - **Stealth and investigation:** crouching, takedowns, clues, documents and a deduction question.
 - **Cutscenes:** in-engine, with a letterbox, camera moves and subtitles. Every cutscene can be skipped.
@@ -171,6 +172,7 @@ attack press -> hit       143 ms
 attack press -> free      354 ms
 mashing the attack key    4.0 hits per second
 dodge out of a punch      391 ms if you wait the recovery out, 148 ms if you cancel it
+wind-up cue to the blow    471 ms of warning (range 455-482 over 5 blows)
 parry, guard up at 150 ms 0 of 6 parried (all blocked)
 parry, guard up at 320 ms 6 of 6 parried
 free roam                 36-41 fps running the streets
@@ -191,6 +193,10 @@ sample, not a typical one.
 
 The two rows are the point of the dodge-cancel: it does not make the fight faster, it makes it cheaper. The driver
 in the second row swings, and when a nearby thug flashes red it cancels the recovery and rolls clear.
+
+The wind-up cue is a rising hiss, 210 ms long, deliberately the opposite contour to the falling *whoosh* of the
+swing itself, and pitched down for the heavy blows. It attenuates with distance but does **not** pan, so it tells
+you a blow is coming and roughly how close it is, not which side it is on.
 
 The parry rewards timing the guard to the **blow**, not to the wind-up: raise it too early and you block (and take
 a sixth of the damage) instead of countering. On Normal the counter window is 160 ms, which on this hardware is
