@@ -78,7 +78,10 @@ def autopilot(s, limit_frames=30 * 600, tag=""):
                 shots_taken.add(key)
                 step(10)
                 shot(f"{tag}_step{m.i}_{type(st).__name__}")
-            if isinstance(st, GoTo):
+            if hasattr(st, "debug_complete"):
+                if frames % 30 == 0:
+                    st.debug_complete()
+            elif isinstance(st, GoTo):
                 if frames % 20 == 0:
                     s.player.place(st.pos.x, st.pos.y, s.player.heading)
             elif isinstance(st, (Defeat, Waves, Boss)):
@@ -199,6 +202,34 @@ assert s.pause_menu.page == "Inventory", s.pause_menu.page
 tap("face_b")
 assert not s.paused
 print("gamepad OK; stick moved", round(moved, 1))
+
+# side jobs & collectibles
+from game.sidejobs import SIDE_JOBS, REEL_SPOTS  # noqa: E402
+
+s = app.session
+s.free_roam(keep_position=True)
+step(5)
+assert len(s.side_beacons) == len(SIDE_JOBS), f"{len(s.side_beacons)} side beacons"
+assert len(s.reels) == len(REEL_SPOTS) - len(s.progress.get("reels", []))
+r = s.reels[0]
+s.player.place(r.pos.x, r.pos.y, 0)
+step(6)
+assert 0 in s.progress["reels"], "walking into a reel should collect it"
+side_ok = True
+for j in SIDE_JOBS:
+    s.start_mission(j["id"])
+    s2 = app.session
+    t0 = time.time()
+    done = autopilot(s2, limit_frames=30 * 300, tag=j["id"])
+    print(f"{j['id']} {j['title']}: {'OK' if done else 'TIMEOUT'} in {time.time() - t0:.1f}s")
+    if not done:
+        st = s2.mission.step if s2.mission else None
+        print("   stuck on", type(st).__name__, getattr(st, "text", ""))
+        side_ok = ok = False
+        break
+    step(30)
+print("side jobs done:", app.session.progress.get("side_done"))
+assert not side_ok or len(app.session.progress["side_done"]) == len(SIDE_JOBS)
 app.to_menu()
 step(30)
 app.play_mission("m3")

@@ -30,6 +30,7 @@ from .journal import Journal
 from .player import Player
 from .uinav import ButtonNav
 from .progression import ITEMS, ITEM_ORDER, Progression
+from .sidejobs import REEL_SPOTS, SIDE_BY_ID, SIDE_JOBS, FilmReel, SideBeacon, reel_position
 from .story import MISSION_BY_ID, MISSIONS
 from .traffic import Traffic
 
@@ -400,8 +401,13 @@ class GameSession:
         q = self.settings.q
         self.crowd = Crowd(self, q["npcs"])
         self.traffic = Traffic(self, q["traffic"])
+        self.destroyed = False
+        self._tasks = set()
         self.mission = None
         self.beacon = None
+        self.side_beacons = []
+        self.reels = []
+        self.ball = None
         self.crime = None
         self.crime_t = 75.0
         self._world_props()
@@ -427,7 +433,8 @@ class GameSession:
         if "fan" in sp:
             self.add_interactable(CeilingFan(self, sp["fan"]))
         if "ball" in sp:
-            self.add_interactable(Football(self, sp["ball"]))
+            self.ball = Football(self, sp["ball"])
+            self.add_interactable(self.ball)
         if "bell" in sp:
             self.add_interactable(Bell(self, sp["bell"], "bell"))
         for key, dx, dy, h in (("market_center", 4.0, -6.0, 0), ("ground_center", -22.0, 14.0, 90), ("tank_edge", 3.0, -3.0, 180),
@@ -707,8 +714,7 @@ class GameSession:
         self.hud.banner("ANALYZE", (0.5, 1, 0.6), 1.0)
 
     def _thunder(self, delay):
-        self.base.taskMgr.doMethodLater(delay, lambda t: self.audio.play("thunder", 0.9, rate=self.rnd.uniform(0.8, 1.1)),
-                                        "thunder")
+        self._later(delay, "thunder", lambda: self.audio.play("thunder", 0.9, rate=self.rnd.uniform(0.8, 1.1)))
 
     def tutorial(self, name):
         done = self.progress.setdefault("tutorials", [])
@@ -716,8 +722,7 @@ class GameSession:
             return
         done.append(name)
         for k, line in enumerate(TUTORIALS[name]):
-            self.base.taskMgr.doMethodLater(0.6 + k * 4.2, lambda t, line=line: self.hud and self.hud.toast(line, 4.0, (0.8, 0.95, 1, 1)),
-                                            f"tut_{name}_{k}")
+            self._later(0.6 + k * 4.2, f"tut_{name}_{k}", lambda line=line: self.hud.toast(line, 4.0, (0.8, 0.95, 1, 1)))
 
     # ========================================================== cutscenes
     def enter_cutscene(self):
@@ -742,6 +747,16 @@ class GameSession:
             e.script_vel = None
 
     # ============================================================ missions
+    def _later(self, delay, name, fn):
+        """Run fn after `delay`, unless this session has been destroyed."""
+        self._tasks.add(name)
+
+        def run(task):
+            self._tasks.discard(name)
+            if not self.destroyed:
+                fn()
+        self.base.taskMgr.doMethodLater(delay, run, name)
+
     def mission_title(self):
         if self.mission is None:
             return None
@@ -771,12 +786,13 @@ class GameSession:
             self.gate = None
 
     def start_mission(self, mid, skip_intro=False):
-        mdef = MISSION_BY_ID[mid]
+        mdef = MISSION_BY_ID.get(mid) or SIDE_BY_ID[mid]
         self._cleanup_mission()
         if self.beacon is not None:
             self.beacon.destroy()
             self.beacon = None
         self._end_crime()
+        self._clear_side_content()
         self.water_flowing = False
         self.player.dead = False
         self.player.state = "free"
@@ -803,19 +819,20 @@ class GameSession:
 
     def mission_complete(self, runner):
         mid = runner.d["id"]
-        done = self.progress["completed"]
+        side = runner.d.get("side")
+        done = self.progress.setdefault("side_done", []) if side else self.progress["completed"]
         first = mid not in done
         if first:
             done.append(mid)
-            self.prog.reward("mission")
-            self.base.taskMgr.doMethodLater(3.6, lambda t: self.hud.toast("Chapter reward: +400 rupees  +250 XP", 2.5,
-                                                                           (1, 0.9, 0.5, 1)), "chapter_reward")
-        self.stats["missions"] = len(done)
+            self.prog.reward("side" if side else "mission")
+            reward = "Job reward: +250 rupees  +150 XP" if side else "Chapter reward: +400 rupees  +250 XP"
+            self._later(3.6, "chapter_reward", lambda: self.hud.toast(reward, 2.5, (1, 0.9, 0.5, 1)))
+        self.stats["missions"] = len(self.progress["completed"])
         mins = int(runner.time // 60)
         secs = int(runner.time % 60)
         self.progress["mission"] = None
         self.mission = None
-        self.hud.banner("MISSION COMPLETE", (1, 0.85, 0.3), 3.5)
+        self.hud.banner("JOB COMPLETE" if side else "MISSION COMPLETE", (1, 0.85, 0.3), 3.5)
         self.hud.toast(f"{runner.d['chapter']}: {runner.d['title']}  -  time {mins}:{secs:02d}", 3.5)
         self.audio.play("mission", 0.9)
         self.director.cleanup_kept()
@@ -826,10 +843,12 @@ class GameSession:
             if not e.dead:
                 e.remove()
         self.enemies = [e for e in self.enemies if e.dead and not e.removed]
-        if mid == "m6":
+        if side:
+            pass
+        elif mid == "m6":
             self.progress["finished"] = True
-            self.base.taskMgr.doMethodLater(4.0, lambda t: self.hud.toast(
-                "Story complete! Vel Nagar is yours to roam - all three heroes unlocked.", 5.0, (0.6, 1, 0.7, 1)), "endnote")
+            self._later(4.0, "endnote", lambda: self.hud.toast(
+                "Story complete! Vel Nagar is yours to roam - all three heroes unlocked.", 5.0, (0.6, 1, 0.7, 1)))
         self.free_roam(keep_position=True)
         self.save_game(quiet=True)
 
@@ -866,7 +885,9 @@ class GameSession:
             self.beacon.destroy()
             self.beacon = None
         if self.mode == "free":
+            self._place_side_content()
             return
+        self._place_side_content()
         nxt = next((m for m in MISSIONS if m["id"] not in self.progress["completed"]), None)
         if nxt is not None:
             self.beacon = Beacon(self, nxt)
@@ -1020,18 +1041,71 @@ class GameSession:
         self.camera.capture_mouse(False)
         self.audio.play("ui_click", 0.5)
 
-    # side jobs & collectibles (filled in by sidejobs.py)
-    def side_jobs_status(self):
-        return []
+    # ===================================================== side jobs & reels
+    def side_available(self, job):
+        return job["requires"] in self.progress["completed"]
 
-    def total_reels(self):
-        return 0
+    def side_jobs_status(self):
+        done = self.progress.setdefault("side_done", [])
+        out = []
+        for j in SIDE_JOBS:
+            if j["id"] in done:
+                state = "done"
+            elif self.mission is not None and self.mission.d["id"] == j["id"]:
+                state = "active"
+            elif self.side_available(j):
+                state = "open"
+            else:
+                state = "locked"
+            desc = j["desc"] if state != "locked" else f"Unlocks after {MISSION_BY_ID[j['requires']]['chapter']}."
+            out.append((j["title"], desc, state))
+        return out
 
     def all_side_done(self):
-        return False
+        return len(self.progress.get("side_done", [])) >= len(SIDE_JOBS)
+
+    def total_reels(self):
+        return len(REEL_SPOTS)
 
     def all_reels_found(self):
-        return False
+        return len(self.progress.get("reels", [])) >= len(REEL_SPOTS)
+
+    def collect_reel(self, idx):
+        found = self.progress.setdefault("reels", [])
+        if idx in found:
+            return
+        found.append(idx)
+        self.prog.add_cash(75)
+        self.prog.add_xp(60)
+        self.audio.play("clue", 0.8)
+        self.fx.aura(self.player.pos, (1, 0.85, 0.3, 1), 10, 0.8)
+        self.hud.toast(f"Film reel {len(found)}/{len(REEL_SPOTS)} found  (+75 rupees, +60 XP)", 2.5, (1, 0.9, 0.5, 1))
+        if len(found) >= len(REEL_SPOTS):
+            self.hud.banner("ALL REELS FOUND", (1, 0.85, 0.3), 3.0)
+        self.check_achievements()
+
+    def _place_side_content(self):
+        """Blue beacons for open side jobs, and the reels not yet collected."""
+        self._clear_side_content()
+        done = self.progress.setdefault("side_done", [])
+        for j in SIDE_JOBS:
+            if j["id"] not in done and self.side_available(j):
+                self.side_beacons.append(SideBeacon(self, j))
+        found = set(self.progress.setdefault("reels", []))
+        for i in range(len(REEL_SPOTS)):
+            if i not in found:
+                r = FilmReel(self, i, reel_position(self, i))
+                self.reels.append(r)
+                self.add_interactable(r)
+
+    def _clear_side_content(self):
+        for b in self.side_beacons:
+            b.destroy()
+        self.side_beacons = []
+        for r in self.reels:
+            self.remove_interactable(r)
+            r.destroy()
+        self.reels = []
 
     # ============================================================== pause
     def set_paused(self, on):
@@ -1161,6 +1235,8 @@ class GameSession:
         else:
             if self.beacon is not None:
                 self.beacon.update(dt)
+            for b in self.side_beacons:
+                b.update(dt)
             if self.crime is not None:
                 r = self.crime.update(dt)
                 self.marker_pos = self.crime.marker
@@ -1222,12 +1298,17 @@ class GameSession:
         for a in list(self.director.actors.values()):
             if isinstance(a, CutActor):
                 a.remove()
+        self.destroyed = True
+        for name in list(self._tasks):
+            self.base.taskMgr.remove(name)
+        self._tasks.clear()
         self.director.actors = {}
         if self.mission is not None:
             self.mission.cleanup()
         self._clear_enemies()
         self._clear_story_npcs()
         self.remove_companions()
+        self._clear_side_content()
         if self.beacon is not None:
             self.beacon.destroy()
         for it in list(self.interactables):

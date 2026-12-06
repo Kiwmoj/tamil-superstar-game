@@ -32,6 +32,21 @@ Vel Nagar is in a drought, and the taps have run dry. Neelan Varadhan's **Karunt
 
 After the story ends, free roam continues with random street-crime events and all three heroes.
 
+## Side jobs
+
+Six optional jobs unlock as the story advances. They appear as blue beacons in free roam; walk up and press E. Each has its own scene and dialogue, and the dialogue changes with the hero you bring.
+
+| Job | Unlocks after | What happens |
+|---|---|---|
+| Tanker Tap | Chapter 2 | Beat the guards on a full syndicate tanker and open its tap for the colony |
+| Scattered Jasmine | Chapter 1 | Recover Meenakshi Paati's three baskets before the temple order |
+| Penalty Practice | Chapter 1 | Score three goals at Kalai Ground to coach Arun |
+| Torn Ledger | Chapter 3 | Kamal only: find three ledger pages with Analyze |
+| Temple Watch | Chapter 5 | Hold the temple square against two waves |
+| Mani's Rematch | Chapter 4 | Kaatu Mani is out on bail and wants another go |
+
+Twelve golden **film reels** are hidden around the city. Walk into one to collect it; the Journal tracks how many you have found.
+
 ## The heroes
 
 | | Vijay – *Thalapathy* | Rajinikanth – *Superstar* | Kamal Haasan – *Ulaganayagan* |
@@ -103,6 +118,8 @@ After the story ends, free roam continues with random street-crime events and al
 - **Menus:**
   - a 3D main menu with New Game, Continue, Character Selection (free roam as any hero), Story Missions (replay chapters), Settings and Exit;
   - a pause menu, autosave after each chapter, and quick save/load.
+- **Progression:** XP and levels, per-hero skill trees, rupees, a tea-stall shop and usable items.
+- **Achievements:** 19 of them, kept across save files.
 - **Audio:** an original procedural soundtrack in the Mayamalavagowla raga, with reed, drum and plucked-string voices.
 
 ## Performance
@@ -123,6 +140,11 @@ game/app.py          window, loading, menu <-> game
 game/menu.py         3D main menu
 game/gameplay.py     game session hub (player, enemies, missions, free roam, save/load, pause)
 game/story.py        the six chapters: scenes, dialogue, objectives
+game/sidejobs.py     six side jobs and the hidden film reels
+game/progression.py  XP, levels, skills, cash and inventory
+game/achievements.py achievements
+game/journal.py      the Hero Journal screen
+game/uinav.py        keyboard / gamepad navigation for menus
 game/missions.py     mission framework (objective steps, runner)
 game/cutscene.py     generator-based cutscene director
 game/player.py       hero controller and combat

@@ -312,11 +312,13 @@ class MissionRunner:
     def start(self):
         s = self.s
         d = self.d
-        s.env.set_time(d["time"])
-        s.env.set_weather(d["weather"], instant=True)
-        s.env.time_flow = d.get("time_flow", False)
-        s.switch_allowed = d.get("switch", False)
-        if s.player.hero_id != d["hero"]:
+        if d.get("time") is not None:
+            s.env.set_time(d["time"])
+        if d.get("weather") is not None:
+            s.env.set_weather(d["weather"], instant=True)
+        s.env.time_flow = d.get("time_flow", d.get("side", False))
+        s.switch_allowed = d.get("switch", d.get("side", False) and len(s.unlocked_heroes()) > 1)
+        if d.get("hero") and s.player.hero_id != d["hero"]:
             s.player.set_hero(d["hero"], entrance=False)
         s.player.full_heal()
         st = d["start"]
