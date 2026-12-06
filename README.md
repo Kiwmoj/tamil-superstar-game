@@ -131,7 +131,8 @@ The default settings are tuned for integrated graphics such as Intel UHD 620. In
 - graphics quality (low / medium / high);
 - resolution and fullscreen;
 - difficulty, which sets enemy health, damage and senses, how long the parry counters (Easy 260 ms, Normal 160 ms,
-  Hard 110 ms) and how many of a gang may swing at you at once (2 / 3 / 4);
+  Hard 110 ms), how many of a gang may swing at you at once (2 / 3 / 4) and how long each of them rests after
+  swinging;
 - mouse sensitivity and invert Y;
 - volumes, day length and an FPS counter.
 
@@ -166,13 +167,17 @@ sprint                    9.9 m/s
 attack press -> swing      29 ms   (one frame)
 attack press -> hit       143 ms
 attack press -> free      354 ms
-mashing the attack key    3.8 hits per second
-four-strong street crime  5.9 s, 28 health of 140 lost, they swing back 4 times
+mashing the attack key    4.0 hits per second
+four-strong street crime  8.2 s, 64 health of 140 lost, they swing back 8 times
 parry, guard up at 150 ms 0 of 6 parried (all blocked)
 parry, guard up at 320 ms 6 of 6 parried
 free roam                 41 fps running the streets
 in a fight                27 fps, median frame 34 ms
 ```
+
+That street crime is measured with a driver that only walks forward and mashes attack — it never dodges, blocks or
+uses an ability. Mashing still wins, but it costs nearly half the hero's health and he is knocked about five times
+on the way, because the gang no longer waits politely between swings.
 
 The parry rewards timing the guard to the **blow**, not to the wind-up: raise it too early and you block (and take
 a sixth of the damage) instead of countering. On Normal the counter window is 160 ms, which on this hardware is

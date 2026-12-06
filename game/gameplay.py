@@ -34,10 +34,13 @@ from .sidejobs import REEL_SPOTS, SIDE_BY_ID, SIDE_JOBS, FilmReel, SideBeacon, r
 from .story import MISSION_BY_ID, MISSIONS
 from .traffic import Traffic
 
-DIFFICULTY = {  # enemy hp, damage, senses, parry window in seconds, attackers at once
-    "easy": (0.75, 0.6, 0.75, 0.26, 2),
-    "normal": (1.0, 1.0, 1.0, 0.16, 3),
-    "hard": (1.3, 1.4, 1.3, 0.11, 4),
+DIFFICULTY = {
+    # enemy hp, damage, senses, parry window in seconds, attackers at once,
+    # and how long an enemy waits after swinging before it may line up again
+    # (a multiplier on 0.9-1.8s: the smaller it is, the less the gang rests)
+    "easy": (0.75, 0.6, 0.75, 0.26, 2, 1.15),
+    "normal": (1.0, 1.0, 1.0, 0.16, 3, 0.6),
+    "hard": (1.3, 1.4, 1.3, 0.11, 4, 0.38),
 }
 
 TUTORIALS = {
@@ -362,10 +365,12 @@ class GameSession:
         self.prog = Progression(self.progress)
         self.prog.on_level_up = self._level_up
         self.achievements = Achievements()
-        hp, dmg, sense, parry, attackers = DIFFICULTY.get(self.settings["difficulty"], DIFFICULTY["normal"])
+        hp, dmg, sense, parry, attackers, cool = DIFFICULTY.get(self.settings["difficulty"],
+                                                                DIFFICULTY["normal"])
         self.difficulty_hp, self.difficulty_dmg, self.difficulty_sense = hp, dmg, sense
         self.parry_window = parry        # how long after raising the guard a blow still counters
         self.attackers = attackers       # how many of a gang may swing at once
+        self.enemy_cooldown = cool       # how long they rest between swings
         # timers & flags
         self.time = 0.0
         self.slowmo_t = 0.0

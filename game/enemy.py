@@ -40,7 +40,7 @@ class Enemy(Actor):
         self.last_seen = None
         self.perceive_t = _rnd.uniform(0, 0.2)
         self.atk = None
-        self.cooldown = _rnd.uniform(0.6, 1.4)
+        self.cooldown = _rnd.uniform(0.6, 1.4) * getattr(session, "enemy_cooldown", 1.0)
         self.has_token = False
         self.circle_dir = _rnd.choice((-1, 1))
         self.circle_t = 0.0
@@ -475,7 +475,10 @@ class Enemy(Actor):
             self.atk = None
             self.state = "chase"
             self.state_t = 0.0
-            self.cooldown = _rnd.uniform(0.9, 1.8) * (0.6 if (self.kind == "boss" and self.phase >= 2) else 1.0)
+            rest = getattr(self.s, "enemy_cooldown", 1.0)
+            if self.kind == "boss" and self.phase >= 2:
+                rest *= 0.6
+            self.cooldown = _rnd.uniform(0.9, 1.8) * rest
             self._release_token()
 
     def remove(self):
