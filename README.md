@@ -60,6 +60,22 @@ After the story ends, free roam continues with random street-crime events and al
 | F5 / F9 | Quick save / quick load |
 | H | Controls overlay |
 | Mouse wheel | Camera distance |
+| J / Tab | Hero Journal: skills, inventory and shop, side jobs, achievements, stats |
+| 4 / 5 / 6 | Use a medu vada / filter coffee / first-aid kit |
+
+### Gamepad (Xbox-style layout; any XInput or DirectInput pad)
+
+| Button | Action |
+|---|---|
+| Left stick / right stick | Move (push lightly to walk) / camera |
+| A / B / X / Y | Jump / dodge / combo attack / heavy attack (Kamal: hold Y to block) |
+| RB / LB | Hero ability / interact or takedown |
+| RT (hold) / LT | Sprint / finisher |
+| L3 / R3 | Crouch / controls overlay |
+| D-pad left, up, right | Switch to hero 1, 2 or 3; answer choices |
+| D-pad down | Eat a medu vada |
+| Start / Back | Pause / Hero Journal |
+| In menus | D-pad or stick to move, A to confirm, B to go back, LB / RB to change Journal page |
 
 ## Features
 

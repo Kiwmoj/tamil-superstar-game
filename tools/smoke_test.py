@@ -166,6 +166,39 @@ press("4")
 step(3)
 assert s.player.hp > 10 and pr.count("vada") == vada0
 print("progression OK; achievements:", sorted(s.achievements.unlocked))
+# gamepad: simulated stick + buttons through the real input path
+inp = app.inp
+step(30)
+x0 = s.player.pos
+inp.stick = (0.0, 1.0)
+step(20)
+inp.stick = (0.0, 0.0)
+moved = (s.player.pos - x0).length()
+assert moved > 1.0, f"left stick should move the hero (moved {moved:.2f})"
+
+
+def tap(btn, frames=2):
+    inp.pad_button(btn, True)
+    step(1)
+    inp.pad_button(btn, False)
+    step(frames)
+
+
+tap("face_x", 0)
+assert s.player.state == "attack", s.player.state
+step(30)
+tap("start")
+assert s.paused
+tap("dpad_down")   # first press shows the highlight on "Resume"
+tap("face_a")      # A activates it
+assert not s.paused, "A on Resume should unpause"
+tap("back")
+assert type(s.pause_menu).__name__ == "Journal"
+tap("rshoulder")
+assert s.pause_menu.page == "Inventory", s.pause_menu.page
+tap("face_b")
+assert not s.paused
+print("gamepad OK; stick moved", round(moved, 1))
 app.to_menu()
 step(30)
 app.play_mission("m3")

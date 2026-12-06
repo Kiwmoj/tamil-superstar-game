@@ -123,7 +123,10 @@ class Player(Actor):
         f = (1 if inp.down("w") else 0) - (1 if inp.down("s") else 0)
         r = (1 if inp.down("d") else 0) - (1 if inp.down("a") else 0)
         if f == 0 and r == 0:
-            return Vec3(0, 0, 0)
+            sx, sy = inp.stick if inp.enabled else (0.0, 0.0)
+            if sx == 0 and sy == 0:
+                return Vec3(0, 0, 0)
+            r, f = sx, sy
         yaw = self.s.camera.yaw
         fw = fwd_of(yaw)
         rt = Vec3(fw.y, -fw.x, 0)

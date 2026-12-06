@@ -6,6 +6,7 @@ from panda3d.core import TextNode
 from .achievements import ACHIEVEMENTS
 from .characters import HERO_ORDER, HEROES
 from .progression import ITEM_ORDER, ITEMS, skills_for
+from .uinav import ButtonNav
 
 PAGES = ["Skills", "Inventory", "Side Jobs", "Achievements", "Stats"]
 BTN_COLORS = ((0.15, 0.15, 0.2, 0.9), (0.85, 0.55, 0.1, 0.95), (0.95, 0.65, 0.15, 1), (0.1, 0.1, 0.1, 0.4))
@@ -28,7 +29,11 @@ class Journal:
         self.hero = session.player.hero_id
         self.frame = DirectFrame(frameColor=(0.02, 0.02, 0.04, 0.88), frameSize=(-3, 3, -1, 1), sortOrder=80)
         self.body = None
+        self.nav = ButtonNav(self.frame, session.inp, session.audio)
         self._build()
+
+    def page_step(self, d):
+        self.show(PAGES[(PAGES.index(self.page) + d) % len(PAGES)])
 
     def _build(self):
         if self.body is not None:
@@ -46,7 +51,7 @@ class Journal:
             if name == self.page:
                 bt["frameColor"] = (0.85, 0.55, 0.1, 0.95)
         getattr(self, "_page_" + self.page.lower().replace(" ", "_"))(b)
-        OnscreenText(parent=b, text="Esc / J  close", pos=(0, -0.92), scale=0.035, fg=(1, 1, 1, 0.5), font=f)
+        OnscreenText(parent=b, text="Esc / J  close     Arrows / D-pad + Enter / A  navigate     LB / RB  change page", pos=(0, -0.92), scale=0.035, fg=(1, 1, 1, 0.5), font=f)
 
     def show(self, page):
         self.page = page

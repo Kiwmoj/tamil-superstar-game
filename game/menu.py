@@ -9,6 +9,7 @@ from panda3d.core import TextNode, Vec3
 
 from . import savegame
 from .characters import HERO_ORDER, HEROES
+from .uinav import ButtonNav
 from .humanoid import Humanoid
 from .settings import GAME_SUBTITLE, GAME_TITLE, QUALITY, RESOLUTIONS
 from .story import MISSIONS
@@ -140,6 +141,7 @@ class MainMenu:
         OnscreenText(parent=self.panel, text=title, pos=(0.1, 0.4), scale=0.065, align=TextNode.ALeft, fg=(1, 0.78, 0.25, 1),
                      font=self.bold)
         _btn(self.panel, "< Back", self._click(self._close_panel), (0.27, 0, -0.71), self.bold, 0.16, 0.045)
+        self.nav = ButtonNav(self.panel, self.app.inp, self.app.audio)
         return self.panel
 
     # --------------------------------------------------- character select
@@ -311,6 +313,8 @@ class MainMenu:
             if inp.pressed("enter"):
                 self.main_buttons[self.selected][0].commandFunc(None)
         else:
+            if not self.focus_hero:
+                self.nav.update()
             if inp.pressed("escape"):
                 self._close_panel()
             elif self.focus_hero and (inp.pressed("arrow_left") or inp.pressed("a")):

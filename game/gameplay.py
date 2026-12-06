@@ -28,6 +28,7 @@ from .missions import MissionRunner, Trigger
 from .npc import Crowd
 from .journal import Journal
 from .player import Player
+from .uinav import ButtonNav
 from .progression import ITEMS, ITEM_ORDER, Progression
 from .story import MISSION_BY_ID, MISSIONS
 from .traffic import Traffic
@@ -300,6 +301,7 @@ class PauseMenu:
                              rolloverSound=None, clickSound=None)
             self.buttons.append(b)
             y -= 0.13
+        self.nav = ButtonNav(self.frame, s.inp, s.audio)
 
     def resume(self):
         self.s.set_paused(False)
@@ -1052,6 +1054,14 @@ class GameSession:
         real_dt = min(real_dt, 0.1)
         inp = self.inp
         if self.paused:
+            nav = getattr(self.pause_menu, "nav", None)
+            if nav is not None:
+                nav.update()
+            if hasattr(self.pause_menu, "page_step"):
+                if inp.pressed("prev_page"):
+                    self.pause_menu.page_step(-1)
+                elif inp.pressed("next_page"):
+                    self.pause_menu.page_step(1)
             if inp.pressed("escape") or (isinstance(self.pause_menu, Journal) and (inp.pressed("j") or inp.pressed("tab"))):
                 inp.consume("escape")
                 self.set_paused(False)

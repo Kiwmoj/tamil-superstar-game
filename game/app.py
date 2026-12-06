@@ -176,6 +176,8 @@ class App:
     # ============================================================ frame
     def _update(self, task):
         dt = self.base.clock.getDt()
+        ss = self.session
+        self.inp.ui_mode = ss is None or ss.paused or ss.doc_open
         self.inp.frame()
         try:
             if self.session is not None:
