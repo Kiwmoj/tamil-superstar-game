@@ -134,6 +134,25 @@ The default settings are tuned for integrated graphics such as Intel UHD 620. In
 - mouse sensitivity and invert Y;
 - volumes, day length and an FPS counter.
 
+Measured on an Intel Core i5-8350U with UHD 620 graphics, offscreen at medium quality:
+
+```
+day       19.1 - 39.3 fps avg   1% low  9.3
+night     18.4 - 42.4 fps avg   1% low  9.5
+storm     22.2 - 34.4 fps avg   1% low 15.5
+menu      61.2 fps avg
+```
+
+Those ranges are two passes over the same scene. A 15 W laptop throttles hard, so the same code measures 19 fps on one
+pass and 42 on the next; treat the numbers as "playable but not smooth on integrated graphics", not as a benchmark. Set
+quality to **Low** if it struggles.
+
+Run it yourself:
+
+```powershell
+py -3.12 tools/perf.py
+```
+
 ## Project layout
 
 ```
@@ -155,7 +174,9 @@ game/city.py         procedural city
 game/environment.py  sky, sun, weather, lamps, reflections
 game/humanoid.py     procedural character rig and animation library
 game/audio.py        synthesised music and sound effects
-tools/smoke_test.py  offscreen autopilot that plays through every chapter
+tools/smoke_test.py  offscreen autopilot: every chapter, side job and system
+tools/perf.py        frame-rate measurement
+tools/portraits.py   renders the heroes to PNG
 ```
 
 To run the automated play-through:
