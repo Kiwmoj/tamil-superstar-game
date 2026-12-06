@@ -123,6 +123,8 @@ class MainMenu:
 
     # ============================================================ panels
     def _close_panel(self):
+        if self.focus_hero is not None:
+            self.app.audio.play_music("theme")
         if self.panel is not None:
             self.panel.destroy()
             self.panel = None
@@ -174,6 +176,7 @@ class MainMenu:
                  f"R  {h['finisher']['name']}: {h['finisher']['desc']}"]
         self.char_text.setText("\n".join(lines))
         self.heroes[hid].play(IDLE_POSES[hid], 1.0)
+        self.app.audio.play_music("hero_" + hid)   # preview his theme
 
     # ----------------------------------------------------- story missions
     def open_missions(self):

@@ -370,6 +370,80 @@ def music_explore():
     return s.out
 
 
+def hero_theme_vijay():
+    """Thalapathy: fast, bright, driving - kanjira, plucked ostinato, reed hook."""
+    T = 164.81
+    s = Score(128, 8)
+    for b in range(32):
+        s.put("kick", lambda: drum(62, 0.26, 2.6, 0.08, 14), b, 0.7)
+        s.put("kanjira", lambda: drum(380, 0.1, 0.5, 0.65, 32, seed=12), b + 0.5, 0.3)
+        if b % 4 == 2:
+            s.put("clap", lambda: gain(highpass(noise(0.12, 33, decay=28), 0.5), 0.9), b, 0.4)
+        ost = [0, 4, 7, 4, 5, 4, 2, 4]
+        d = ost[b % 8]
+        f = note_freq(T, d)
+        for off in (0.0, 0.5):
+            s.put(("ost", d), lambda f=f: tone(f, 0.34, "pluck", decay=5, release=0.06), b + off, 0.3)
+        s.put("bass", lambda b=b: lowpass(tone(note_freq(T / 2, [0, 0, 5, 4][b % 4 // 1 % 4]), 0.45, "saw", decay=4), 0.22),
+              b, 0.42)
+    hook = [(0, 7, 1), (1, 9, 0.5), (1.5, 7, 0.5), (2, 11, 1), (3, 9, 1), (4, 7, 0.5), (4.5, 5, 0.5), (5, 4, 2),
+            (8, 7, 1), (9, 11, 0.5), (9.5, 12, 0.5), (10, 11, 1.5), (11.5, 9, 0.5), (12, 7, 2), (14, 9, 2),
+            (16, 4, 1), (17, 5, 0.5), (17.5, 7, 0.5), (18, 9, 2), (20, 11, 1), (21, 9, 1), (22, 7, 2),
+            (24, 12, 1), (25, 11, 0.5), (25.5, 9, 0.5), (26, 7, 1), (27, 5, 1), (28, 4, 4)]
+    for beat, deg, dur in hook:
+        f = note_freq(T * 2, deg)
+        s.put(("hk", deg, dur), lambda f=f, dur=dur: tone(f, dur * s.beat + 0.12, "reed", vibrato=0.012, vib_rate=6.5,
+                                                          attack=0.015, release=0.1), beat, 0.36)
+    return s.out
+
+
+def hero_theme_rajini():
+    """Superstar: slow swagger, huge thavil, low brass-like stabs, a gong."""
+    T = 130.81
+    s = Score(84, 8)
+    for b in range(32):
+        s.put("thavil", lambda: drum(58, 0.55, 1.4, 0.18, 7), b, 0.75 if b % 4 == 0 else 0.4)
+        if b % 4 in (1, 3):
+            s.put("thavil_hi", lambda: drum(240, 0.16, 0.6, 0.55, 22, seed=15), b + 0.5, 0.35)
+        s.put("drone", lambda: lowpass(tone(T / 2, 2.6, "saw", attack=0.5, release=1.0), 0.07), b, 0.3 if b % 4 == 0 else 0.0)
+    for beat, degs in [(0, [0, 4, 7]), (6, [0, 4, 7]), (8, [5, 8, 11]), (14, [5, 8, 11]),
+                       (16, [4, 7, 11]), (22, [4, 7, 11]), (24, [1, 4, 7]), (28, [0, 4, 7])]:
+        for d in degs:
+            f = note_freq(T, d)
+            s.put(("stab", d), lambda f=f: tone(f, 1.1, "reed", decay=2.2, attack=0.02, release=0.3,
+                                                harmonics=[(2, 0.3), (3, 0.12)]), beat, 0.26)
+    for beat, deg, dur in [(2, 7, 2), (4, 8, 1.5), (10, 11, 2), (12, 8, 2), (18, 7, 2), (20, 11, 1.5),
+                           (26, 8, 1), (27, 7, 1), (30, 4, 2)]:
+        f = note_freq(T * 2, deg)
+        s.put(("lead", deg, dur), lambda f=f, dur=dur: echo(tone(f, dur * s.beat + 0.2, "reed", vibrato=0.016, vib_rate=4.5,
+                                                                 attack=0.05, release=0.3), 0.3, 0.25, 2), beat, 0.4)
+    for beat in (0, 16):
+        s.put("gong", lambda: echo(_bell(196.0, 2.8), 0.5, 0.3, 3), beat, 0.3)
+    return s.out
+
+
+def hero_theme_kamal():
+    """Ulaganayagan: restless 7-beat cycle, veena figure, low pulse, no drums on the beat."""
+    T = 138.59
+    s = Score(96, 8, beats=7)
+    for b in range(56):
+        c = b % 7
+        if c in (0, 3, 5):
+            s.put(("mrid", c), lambda c=c: drum(92 if c == 0 else 150, 0.26, 1.4, 0.3, 16, seed=17 + c), b, 0.42)
+        if c in (2, 6):
+            s.put("ghatam", lambda: drum(300, 0.09, 0.6, 0.7, 34, seed=19), b + 0.5, 0.22)
+        if c == 0:
+            s.put("pulse", lambda: lowpass(tone(T / 2, 1.6, "tri", attack=0.2, decay=2.5), 0.12), b, 0.3)
+    fig = [(0, 4), (1.5, 5), (3, 8), (4, 7), (5.5, 4), (7, 1), (8.5, 4), (10, 5), (11, 7), (12.5, 8), (14, 7),
+           (15.5, 5), (17, 4), (18.5, 1), (20, 0), (21, 4), (22.5, 7), (24, 8), (25.5, 11), (27, 8), (28.5, 7),
+           (30, 5), (31.5, 4), (33, 1), (35, 4), (36.5, 5), (38, 7), (39.5, 5), (41, 4), (42.5, 1), (44, 0),
+           (46, 4), (47.5, 7), (49, 8), (50.5, 7), (52, 5), (53.5, 4), (55, 0)]
+    for beat, deg in fig:
+        f = note_freq(T * 2, deg)
+        s.put(("veena", deg), lambda f=f: echo(tone(f, 1.1, "pluck", decay=3.4, vibrato=0.006), 0.37, 0.3, 3), beat, 0.34)
+    return s.out
+
+
 def music_victory():
     T = 146.83
     out = silence(5.0)
@@ -415,7 +489,9 @@ def _loopify(buf, fade=0.5):
     return out
 
 
-MUSIC = {"theme": music_theme, "action": music_action, "stealth": music_stealth, "explore": music_explore, "victory": music_victory}
+MUSIC = {"theme": music_theme, "action": music_action, "stealth": music_stealth, "explore": music_explore,
+         "victory": music_victory, "hero_vijay": hero_theme_vijay, "hero_rajini": hero_theme_rajini,
+         "hero_kamal": hero_theme_kamal}
 AMBIENCE = {"rain": ambience_rain, "city": ambience_city, "water": ambience_water}
 
 

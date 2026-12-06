@@ -229,6 +229,16 @@ for j in SIDE_JOBS:
         break
     step(30)
 print("side jobs done:", app.session.progress.get("side_done"))
+# hero themes
+s = app.session
+s.free_roam(keep_position=True)
+for hid in ("vijay", "rajini", "kamal"):
+    s.player.set_hero(hid, entrance=False)
+    s.combat_near = False
+    s.boss_listener = None
+    s._update_audio()
+    assert s.audio.current_music == "hero_" + hid, (hid, s.audio.current_music)
+print("hero themes OK")
 assert not side_ok or len(app.session.progress["side_done"]) == len(SIDE_JOBS)
 app.to_menu()
 step(30)

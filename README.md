@@ -121,6 +121,8 @@ Twelve golden **film reels** are hidden around the city. Walk into one to collec
 - **Progression:** XP and levels, per-hero skill trees, rupees, a tea-stall shop and usable items.
 - **Achievements:** 19 of them, kept across save files.
 - **Audio:** an original procedural soundtrack in the Mayamalavagowla raga, with reed, drum and plucked-string voices.
+  - **A theme per hero**, playing in free roam and previewed in Character Selection: Vijay's is fast and bright over a kanjira,
+    Rajini's is a slow swagger on thavil and gong, Kamal's is a restless seven-beat veena figure.
 
 ## Performance
 

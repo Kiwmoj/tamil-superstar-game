@@ -876,7 +876,7 @@ class GameSession:
                 self.env.set_weather("rain")
         self.camera.yaw = self.player.heading
         self.switch_allowed = len(self.unlocked_heroes()) > 1
-        self.audio.play_music("explore")
+        self.audio.play_music(self.hero_music())
         self.hud.set_objective("Vel Nagar - free roam", "")
         self._place_beacon()
 
@@ -1261,6 +1261,10 @@ class GameSession:
         self.camera.update(dt, real_dt)
         self.hud.update(real_dt)
 
+    def hero_music(self):
+        """Each hero has his own free-roam theme."""
+        return "hero_" + self.player.hero_id
+
     def _update_audio(self):
         a = self.audio
         if not self.director.active:
@@ -1269,6 +1273,8 @@ class GameSession:
                 want = "theme"
             elif self.combat_near:
                 want = "action"
+            elif self.music_base == "explore":
+                want = self.hero_music()
             else:
                 want = self.music_base
             a.play_music(want)
