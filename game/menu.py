@@ -165,7 +165,7 @@ class MainMenu:
         self.focus_hero = hid
         self.char_name.setText(h["name"])
         self.char_name.setFg(h["color"] + (1,))
-        lines = [h["title"], "", h["role"], "",
+        lines = [h["title"] + (f"   -   look inspired by {h['film']}" if h.get("film") else ""), "", h["role"], "",
                  f"Health {h['hp']}    Speed {h['run']:.1f}    {'Double jump' if h.get('air_jumps') else ''}"
                  f"{'Armoured' if h.get('armor') else ''}{'Silent stealth' if h.get('stealthy') else ''}",
                  f"Q  {h['ability']['name']}: {h['ability']['desc']}",

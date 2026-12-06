@@ -65,6 +65,14 @@ def build_rig(look, scale=1.0):
                 z = -length + 0.05 + k * length * 0.28
                 mb.cylinder(0, 0, z, 0.27 * width - (0.08 * width) * ((z + length) / (length + 0.1)) + 0.005, 0.04,
                             stripes, segs=10, caps=False)
+    coat = look.get("coat_tail")
+    if coat:  # long winter-coat skirt panels hanging from the waist
+        cw = 0.19 * width
+        mb.box(-cw - 0.02, -0.14, -0.42, -0.03, -0.12, 0.12, coat)
+        mb.box(0.03, -0.14, -0.42, cw + 0.02, -0.12, 0.12, coat)
+        mb.box(-cw - 0.02, 0.12, -0.46, cw + 0.02, 0.14, 0.12, coat)
+        mb.box(-cw - 0.04, -0.14, -0.4, -cw - 0.02, 0.14, 0.12, shade(coat, 0.85))
+        mb.box(cw + 0.02, -0.14, -0.4, cw + 0.04, 0.14, 0.12, shade(coat, 0.85))
     _attach(hips, mb)
 
     torso = hips.attachNewNode("torso")
@@ -95,6 +103,10 @@ def build_rig(look, scale=1.0):
         mb.box(jw, -0.135, 0.0, jw + 0.02, 0.135, 0.52, jacket)
         mb.box(-0.09, -0.14, 0.38, -0.04, -0.13, 0.52, shade(jacket, 1.25))
         mb.box(0.04, -0.14, 0.38, 0.09, -0.13, 0.52, shade(jacket, 1.25))
+    if look.get("scarf"):
+        sc = look["scarf"]
+        mb.cylinder(0, 0, 0.47, 0.085, 0.08, sc, segs=10)
+        mb.box(-0.05, -0.135, 0.22, 0.0, -0.12, 0.5, sc)
     if look.get("chain"):
         mb.box(-0.07, -0.126, 0.43, 0.07, -0.118, 0.45, (0.95, 0.78, 0.2))
         mb.box(-0.02, -0.127, 0.36, 0.02, -0.118, 0.43, (0.95, 0.78, 0.2))
@@ -126,6 +138,11 @@ def build_rig(look, scale=1.0):
         elif style == "wavy":
             mb.sphere(-0.03, -0.06, 0.24, 0.07, hc, segs=8, rings=5, scale=(1.5, 1.0, 0.55))
             mb.sphere(0.0, 0.08, 0.15, 0.1, hc, segs=8, rings=5, scale=(1.1, 0.8, 0.9))
+        elif style == "slick":  # combed straight back with volume at the crown
+            mb.sphere(0.0, 0.0, 0.235, 0.085, hc, segs=8, rings=5, scale=(1.3, 1.3, 0.55))
+            mb.sphere(0.0, 0.09, 0.17, 0.1, hc, segs=8, rings=5, scale=(1.1, 0.9, 0.9))
+            mb.box(-0.105, -0.06, 0.1, -0.095, 0.05, 0.19, hc)
+            mb.box(0.095, -0.06, 0.1, 0.105, 0.05, 0.19, hc)
         elif style == "long":
             mb.box(-0.12, 0.0, -0.05, 0.12, 0.13, 0.18, hc)
         elif style == "bun":
@@ -154,6 +171,16 @@ def build_rig(look, scale=1.0):
         mb.box(-0.012, -0.117, 0.15, 0.012, -0.11, 0.158, g)
         mb.box(-0.105, -0.11, 0.15, -0.098, 0.04, 0.158, g)
         mb.box(0.098, -0.11, 0.15, 0.105, 0.04, 0.158, g)
+    elif look.get("glasses") == "frames":  # thick dark rectangular frames, clear lenses
+        g = (0.05, 0.04, 0.04)
+        for ex in (-0.042, 0.042):
+            mb.box(ex - 0.034, -0.116, 0.12, ex + 0.034, -0.109, 0.128, g)
+            mb.box(ex - 0.034, -0.116, 0.16, ex + 0.034, -0.109, 0.17, g)
+            mb.box(ex - 0.034, -0.116, 0.12, ex - 0.027, -0.109, 0.17, g)
+            mb.box(ex + 0.027, -0.116, 0.12, ex + 0.034, -0.109, 0.17, g)
+        mb.box(-0.008, -0.116, 0.15, 0.008, -0.11, 0.157, g)
+        mb.box(-0.105, -0.11, 0.155, -0.098, 0.04, 0.163, g)
+        mb.box(0.098, -0.11, 0.155, 0.105, 0.04, 0.163, g)
     elif look.get("glasses") == "specs":
         g = (0.25, 0.2, 0.15)
         for ex in (-0.04, 0.04):
@@ -213,6 +240,8 @@ def build_rig(look, scale=1.0):
         shin_col = skin if (skirt and look.get("bare_legs")) else pants
         mb.cylinder(0, 0, -0.4, 0.052, 0.41, shin_col, segs=8, radius_top=0.064)
         mb.box(-0.055, -0.15, -0.5, 0.055, 0.07, -0.4, shoes)
+        if look.get("boots"):
+            mb.cylinder(0, 0, -0.42, 0.062, 0.16, shoes, segs=8)
         _attach(kn, mb)
         joints["hip_" + side] = hp
         joints["kn_" + side] = kn

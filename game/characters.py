@@ -1,7 +1,8 @@
 """Hero, enemy and townsfolk definitions.
 
-The heroes are original, stylised approximations (no real likenesses or
-film assets). Each hero has its own gait, move list, stats and abilities so
+The heroes are original, stylised low-poly approximations. Their outfits are
+inspired by each actor's recent film role (described from public knowledge,
+no scanned likenesses or film assets are used). Each hero has its own gait, move list, stats and abilities so
 the three play very differently.
 """
 import random
@@ -41,9 +42,11 @@ HEROES = {
         id="vijay", name="Vijay", title="THALAPATHY", color=(0.25, 0.6, 1.0),
         role="Coach of Kalai Football Ground. Never walks past someone in trouble.",
         style="Fast & agile - long combos, double jump, dash strikes",
-        look=dict(skin=(0.56, 0.38, 0.27), shirt=(0.28, 0.48, 0.78), pattern="check", pants=(0.12, 0.16, 0.3),
-                  shoes=(0.92, 0.92, 0.92), hair=(0.04, 0.03, 0.03), hair_style="swept", beard="stubble",
-                  sleeves="half", watch=True, build=0.95, belt=(0.25, 0.15, 0.08)),
+        film="Leo (2023)",
+        look=dict(skin=(0.56, 0.38, 0.27), shirt=(0.16, 0.16, 0.17), jacket=(0.3, 0.21, 0.14), coat_tail=(0.3, 0.21, 0.14),
+                  scarf=(0.42, 0.4, 0.36), pants=(0.1, 0.11, 0.14), shoes=(0.2, 0.13, 0.08), boots=True,
+                  hair=(0.04, 0.03, 0.03), hair_style="swept", beard="full", beard_color=(0.06, 0.05, 0.04),
+                  sleeves="long", watch=True, build=0.97, belt=(0.18, 0.11, 0.06)),
         gait=dict(stride=1.12, arm=1.25, bob=1.3, lean=3.0, swagger=0.15, run_lean=18.0, elbow=20.0, step_len=0.8, run_step=1.3),
         hp=140, walk=2.6, run=7.6, jump=6.4, air_jumps=1, accel=28.0,
         combo=["v_jab", "v_cross", "v_hook", "v_spin"], heavy="v_heavy",
@@ -55,10 +58,11 @@ HEROES = {
         id="rajini", name="Rajinikanth", title="SUPERSTAR", color=(1.0, 0.78, 0.2),
         role="Retired conductor of Route 21. The whole city still calls him Thalaivar.",
         style="Overwhelming power - super armour, Style Time slow-motion, shockwaves",
-        look=dict(skin=(0.42, 0.28, 0.2), shirt=(0.07, 0.07, 0.08), pants=(0.93, 0.92, 0.88), shoes=(0.1, 0.08, 0.07),
-                  hair=(0.78, 0.78, 0.76), hair_style="wavy", beard="full", beard_color=(0.72, 0.72, 0.7),
-                  glasses="sun", sleeves="long", build=1.04, watch=True, bangle=(0.95, 0.78, 0.25),
-                  skirt=((0.95, 0.94, 0.9), 0.82), skirt_stripes=(0.85, 0.7, 0.2), belt=(0.85, 0.7, 0.2)),
+        film="Jailer (2023)",
+        look=dict(skin=(0.42, 0.28, 0.2), shirt=(0.9, 0.88, 0.82), pants=(0.22, 0.22, 0.24), shoes=(0.08, 0.06, 0.05),
+                  hair=(0.86, 0.86, 0.84), hair_style="slick", beard="goatee", beard_color=(0.8, 0.8, 0.78),
+                  mustache_color=(0.85, 0.85, 0.83), glasses="frames", sleeves="long", build=1.02,
+                  watch=True, belt=(0.1, 0.08, 0.06)),
         gait=dict(stride=0.92, arm=1.35, bob=0.55, lean=-4.0, swagger=1.0, run_lean=8.0, elbow=10.0, step_len=0.7, run_step=1.1,
                   idle_sway=0.6),
         hp=210, walk=2.1, run=6.0, jump=5.0, air_jumps=0, accel=18.0, armor=True,
@@ -71,10 +75,11 @@ HEROES = {
         id="kamal", name="Kamal Haasan", title="ULAGANAYAGAN", color=(0.45, 0.95, 0.55),
         role="Retired forensic investigator. Sees what everyone else misses.",
         style="Tactical - parry & counter, stealth takedowns, Analyze vision",
-        look=dict(skin=(0.63, 0.46, 0.34), shirt=(0.92, 0.9, 0.84), jacket=(0.36, 0.34, 0.22), pants=(0.2, 0.2, 0.23),
-                  shoes=(0.25, 0.15, 0.08), hair=(0.38, 0.37, 0.36), hair_style="wavy", mustache="thick",
-                  mustache_color=(0.3, 0.29, 0.28), beard="stubble", beard_color=(0.45, 0.44, 0.43), sleeves="long",
-                  build=0.97, watch=True),
+        film="Vikram (2022)",
+        look=dict(skin=(0.63, 0.46, 0.34), shirt=(0.07, 0.07, 0.08), jacket=(0.1, 0.1, 0.11), pants=(0.08, 0.08, 0.09),
+                  shoes=(0.06, 0.05, 0.05), boots=True, hair=(0.5, 0.49, 0.47), hair_style="slick", beard="full",
+                  beard_color=(0.56, 0.55, 0.53), mustache="thick", mustache_color=(0.4, 0.39, 0.38),
+                  sleeves="long", build=0.98, watch=True, belt=(0.05, 0.05, 0.05)),
         gait=dict(stride=0.95, arm=0.8, bob=0.7, lean=2.0, swagger=0.05, run_lean=14.0, elbow=25.0, step_len=0.72, run_step=1.18),
         hp=130, walk=2.3, run=6.7, jump=5.6, air_jumps=0, accel=24.0, stealthy=True,
         combo=["k_palm", "k_elbow", "k_knee", "k_side"], heavy="block",
